@@ -62,7 +62,7 @@ export default function CandidateProfilePage() {
     const interviews = Array.isArray(data?.candidate)
       ? data.candidate
       : [];
-
+     console.log(interviews,"interviewsssssssss......")
     if (!interviews.length) {
       return null;
     }
@@ -113,6 +113,7 @@ export default function CandidateProfilePage() {
         createdAt: iv.createdAt,
         durationMin: iv.durationMinutes ?? null,
         status: iv.status,
+        slug:iv.slug,
         overallScore: iv.Report?.score ?? iv.score ?? null,
       })),
 
@@ -235,10 +236,10 @@ export default function CandidateProfilePage() {
                   bodyClassName="p-2"
                 >
                   {interviews.length ? (
-                    interviews.map((iv) => (
-                      <Link
+                    interviews.map((iv) => {
+                      return <Link
                         key={iv.id}
-                        to={`/app/interviews/${iv.id}`}
+                        to={`/app/interviews/${iv?.slug}`}
                         className="flex items-center gap-3 rounded-lg px-3 py-3 hover:bg-slate-50"
                         data-testid={`profile-interview-${iv.id}`}
                       >
@@ -264,7 +265,7 @@ export default function CandidateProfilePage() {
 
                         <ArrowRight className="h-4 w-4 shrink-0 text-slate-300" />
                       </Link>
-                    ))
+      })
                   ) : (
                     <p className="p-4 text-sm text-slate-500">
                       No interviews found.

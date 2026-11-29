@@ -126,7 +126,9 @@ export const interviewsService = {
     durationMinutes: payload.durationMinutes,
     evalutionCriteria:payload.criteria,
     interviewType:payload.interviewType,
-    experienceLevel:payload.experienceLevel
+    experienceLevel:payload.experienceLevel,
+    resumeFocus:payload.resumeFocus,
+    resumeMode:payload.resumeMode
     }),
    });
     }

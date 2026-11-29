@@ -17,10 +17,21 @@ export default function InterviewsPage() {
   const { orgId,context } = useSession();
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const list = useAsync(() => interviewsService.list(context), [orgId]);
+  const query  = params.get("q");
+useEffect(() => {
+  if (
+    isDesktop &&
+    !id &&
+    list?.data?.interviews?.length &&
+    !query
+  ) {
+    const interview =
+      list.data.interviews.find((i) => i?.status === "completed") ||
+      list.data.interviews[0];
 
-  useEffect(() => {
-    if (isDesktop && !id && list?.data?.interviews?.length && !params.get("q")) navigate(`/app/interviews/${(list?.data?.interviews?.find((i) => i?.status === "completed") || list?.data?.interviews[0]).slug}`, { replace: true });
-  }, [isDesktop, id, list.data]); 
+    navigate(`/app/interviews/${interview.slug}`, { replace: true });
+  }
+}, [isDesktop, id, list?.data?.interviews, navigate, query]);
 
   const createBtn = (
     <Button asChild size="sm" data-testid="empty-create-interview-button"><Link to="/app/interviews/new"><Plus className="mr-1.5 h-4 w-4" />New interview</Link></Button>

@@ -22,6 +22,7 @@ import { useState } from "react";
 
 export default function InterviewsPage() {  
     const [tab, setTab] = useState("overview");
+      const [duration, setduration] = useState(null);
     const [video, setVideo] = useState({ open: false, at: 0 });
     const [resumeOpen, setResumeOpen] = useState(false);
     const { shareToken } = useParams();
@@ -86,28 +87,73 @@ export default function InterviewsPage() {
            </motion.div>
          </AnimatePresence>
    
-       { tab == "overview" &&
-           <>
-           <VideoModal
-           open={video.open}
-           startAt={video.at}
-           onOpenChange={(open) =>
-             setVideo((v) => ({ ...v, open }))
-           }
-           recording={{
-            videoUrls:data?.report?.videoUrls,
-            status:data?.report?.status,
-           }}
-           interview={data?.report}
-         />
-   
-         <ResumeModal
-           open={resumeOpen}
-           onOpenChange={setResumeOpen}
-           resume={data?.report?.interviewCandidate?.resume}
-           candidate={data?.report?.interviewCandidate?.name}
-         />       
-         </>   }
+      {
+  tab === "overview" && (
+    <>
+      <VideoModal
+        open={video?.open}
+        startAt={video?.at}
+        onOpenChange={(open) =>
+          setVideo((v) => ({ ...v, open }))
+        }
+        recording={{
+          videoUrls: data?.report?.videoUrls,
+          status: data?.report?.status,
+        }}
+        messages={data?.report?.Message}
+        interview={data?.report}
+        duration={duration}
+        setduration={setduration}
+      />
+
+      {data?.report?.interviewCandidate?.resume && (
+        <Panel
+          title="Resume"
+          description={data?.report?.interviewCandidate?.resume?.fileName}
+          actions={
+            <div className="flex gap-1.5">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setResumeOpen(true)}
+                data-testid="profile-view-resume-button"
+              >
+                <Eye className="mr-1.5 h-3.5 w-3.5" />
+                View
+              </Button>
+
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  downloadResume(data?.report?.interviewCandidate?.resume)
+                }
+                data-testid="profile-download-resume-button"
+              >
+                <Download className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          }
+          bodyClassName="bg-slate-100 p-4"
+        >
+          <ResumeDocument
+            resume={data?.report?.interviewCandidate?.resume}
+            name={data?.report?.interviewCandidate?.name}
+            contact={data?.report?.interviewCandidate?.email ?? ""}
+            className="px-6 py-6"
+          />
+        </Panel>
+      )}
+
+      <ResumeModal
+        open={resumeOpen}
+        onOpenChange={setResumeOpen}
+        resume={data?.report?.interviewCandidate?.resume}
+        candidate={data?.report?.interviewCandidate?.name}
+      />
+    </>
+  )
+}
        </div>
      );
 }

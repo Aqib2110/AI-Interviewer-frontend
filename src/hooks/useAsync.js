@@ -1,22 +1,19 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState,useRef } from "react";
 
 export function useAsync(fn, deps = []) {
-  const [state, setState] = useState({
-    loading: true,
-    error: null,
-    data: null,
-  });
+  const [state, setState] = useState({ loading: true, error: null, data: null });
+  const fnRef = useRef(fn);
+  fnRef.current = fn;
 
   const load = useCallback(async () => {
     setState((s) => ({ ...s, loading: true, error: null }));
-
     try {
-      const data = await fn();
+      const data = await fnRef.current();
       setState({ loading: false, error: null, data });
     } catch (error) {
       setState((s) => ({ ...s, loading: false, error }));
     }
-  }, deps);
+  }, deps); 
 
   useEffect(() => {
     load();

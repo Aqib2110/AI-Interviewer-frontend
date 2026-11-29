@@ -5,14 +5,11 @@ import { apiRequest, authenticatedRequest, tenantRequest } from "./api";
 import { method } from "lodash";
 
 export const resumesService = {
-  getCurrent(token) {
+  getResumes(token) {
     return apiRequest("/api/v1/user/resume",{
       method:"GET"
     },true,token)
 
-  },
-  getById(id) {
-    return respond(resumes[id] || null);
   },
  upload(file, token) {
   const formData = new FormData();

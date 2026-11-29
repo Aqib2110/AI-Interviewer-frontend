@@ -1,4 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   Play,
   Pause,
@@ -8,14 +18,15 @@ import {
   VolumeX,
   Maximize,
   Minimize,
-  PanelTopOpen,
   Circle,
 } from "lucide-react";
-import { formatClock, initials } from "@/lib/format";
+import { formatClock } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+
+const identity = (v) => v;
+const toWholeSeconds = (v) => Math.floor(v);
 
 function normalizeSegments(recording) {
   const raw =
@@ -56,7 +67,77 @@ function afterFrame(video, fn) {
   }
 }
 
-function CaptionOverlay({ messages, time, isFullscreen = false }) {
+function locate(t, offsets, durations) {
+  let idx = 0;
+  for (let i = 0; i < offsets.length; i++) {
+    if (t >= offsets[i]) idx = i;
+  }
+  const local = Math.max(0, t - (offsets[idx] || 0));
+  const d = durations[idx];
+  return { idx, local: d > 0 ? Math.min(local, d) : local };
+}
+
+function createTimeStore(initial) {
+  let value = initial;
+  const listeners = new Set();
+  return {
+    get: () => value,
+    set: (next) => {
+      if (Object.is(next, value)) return;
+      value = next;
+      listeners.forEach((l) => l());
+    },
+    subscribe: (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+  };
+}
+
+function useStoreTime(store, select = identity) {
+  return useSyncExternalStore(store.subscribe, () => select(store.get()));
+}
+
+const iconClass = "h-4 w-4";
+const playIcon = <Play className={iconClass} />;
+const pauseIcon = <Pause className={iconClass} />;
+const backIcon = <RotateCcw className={iconClass} />;
+const forwardIcon = <RotateCw className={iconClass} />;
+const muteIcon = <VolumeX className={iconClass} />;
+const unmuteIcon = <Volume2 className={iconClass} />;
+const enterFullscreenIcon = <Maximize className={iconClass} />;
+const exitFullscreenIcon = <Minimize className={iconClass} />;
+
+const Ctl = memo(function Ctl({ children, onClick, disabled, label, testId }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      data-testid={testId}
+      className="flex h-8 w-8 items-center justify-center rounded-md transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40"
+    >
+      {children}
+    </button>
+  );
+});
+
+function findCaptionIndex(questions, time) {
+  let found = -1;
+  for (let i = 0; i < questions.length; i++) {
+    if (questions[i].startSec <= time) found = i;
+    else break;
+  }
+  return found;
+}
+
+const CaptionOverlay = memo(function CaptionOverlay({
+  messages,
+  store,
+  isFullscreen = false,
+}) {
   const questions = useMemo(
     () =>
       (Array.isArray(messages) ? messages : [])
@@ -66,42 +147,140 @@ function CaptionOverlay({ messages, time, isFullscreen = false }) {
     [messages]
   );
 
-  const current = useMemo(() => {
-    let found = null;
-    for (const q of questions) {
-      if (q.startSec <= time) found = q;
-      else break;
-    }
-    return found;
-  }, [questions, time]);
+  const index = useSyncExternalStore(store.subscribe, () =>
+    findCaptionIndex(questions, store.get())
+  );
+
+  const current = index >= 0 ? questions[index] : null;
 
   if (!current) return null;
 
- return (
-  <div
-    className={cn(
-      "pointer-events-none absolute z-10 flex justify-center",
-      isFullscreen ? "inset-x-3 bottom-10" : "inset-x-2 bottom-2 sm:bottom-3"
-    )}
-  >
-    <p
-      key={current.id ?? current.startSec}
+  return (
+    <div
       className={cn(
-        "rounded-md bg-black/70 text-center leading-snug text-white",
-        isFullscreen
-          ? "max-w-[90%] px-3 py-2 text-sm"
-          : "line-clamp-2 max-w-full px-2 py-1 text-xs sm:max-w-[90%] sm:px-3 sm:py-2 sm:text-sm"
+        "pointer-events-none absolute z-10 flex justify-center",
+        isFullscreen ? "inset-x-3 bottom-10" : "inset-x-2 bottom-2 sm:bottom-3"
       )}
-      data-testid="video-caption"
     >
-      {current.aiMsg}
-    </p>
-  </div>
-);
-}
+      <p
+        key={current.id ?? current.startSec}
+        className={cn(
+          "rounded-md bg-black/70 text-center leading-snug text-white",
+          isFullscreen
+            ? "max-w-[90%] px-3 py-2 text-sm"
+            : "line-clamp-2 max-w-full px-2 py-1 text-xs sm:max-w-[90%] sm:px-3 sm:py-2 sm:text-sm"
+        )}
+        data-testid="video-caption"
+      >
+        {current.aiMsg}
+      </p>
+    </div>
+  );
+});
 
-export function VideoPlayer({
+const TimeSlider = memo(function TimeSlider({ store, total, disabled, onSeek }) {
+  const time = useStoreTime(store);
+  return (
+    <div className="relative px-1 py-2" data-testid="video-timeline">
+      <input
+        type="range"
+        min={0}
+        max={total > 0 ? total : 1}
+        step={0.1}
+        value={Math.min(time, total || 0)}
+        disabled={disabled}
+        onChange={(e) => onSeek(Number(e.target.value))}
+        aria-label="Seek video"
+        className="block w-full cursor-pointer accent-blue-500 disabled:cursor-not-allowed"
+      />
+    </div>
+  );
+});
+
+const TimeLabel = memo(function TimeLabel({ store, total }) {
+  const seconds = useStoreTime(store, toWholeSeconds);
+  return (
+    <span
+      className="ml-2 font-mono text-xs tabular-nums text-slate-400"
+      data-testid="video-time"
+    >
+      {formatClock(seconds)} / {formatClock(total)}
+    </span>
+  );
+});
+
+const VideoSlot = memo(function VideoSlot({
+  slot,
+  src,
+  isActive,
+  speed,
+  muted,
+  register,
+  handlers,
+}) {
+  const elRef = useRef(null);
+
+  const setRef = useCallback(
+    (el) => {
+      elRef.current = el;
+      register(slot, el);
+    },
+    [register, slot]
+  );
+
+  useEffect(() => {
+    const v = elRef.current;
+    if (!v) return;
+    v.defaultPlaybackRate = speed;
+    v.playbackRate = speed;
+  }, [speed, src]);
+
+  return (
+    <video
+      ref={setRef}
+      src={src}
+      muted={muted}
+      className={cn(
+        "absolute inset-0 h-full w-full object-contain",
+        isActive ? "opacity-100" : "pointer-events-none opacity-0"
+      )}
+      aria-hidden={!isActive}
+      playsInline
+      preload="auto"
+      onLoadStart={(e) => {
+        e.currentTarget.defaultPlaybackRate = speed;
+        e.currentTarget.playbackRate = speed;
+      }}
+      onLoadedMetadata={(e) => handlers.updateDuration(slot, e.currentTarget)}
+      onDurationChange={(e) => handlers.updateDuration(slot, e.currentTarget)}
+      onProgress={(e) => handlers.updateDuration(slot, e.currentTarget)}
+      onLoadedData={handlers.finishPending}
+      onCanPlay={handlers.finishPending}
+      onSeeked={handlers.finishPending}
+      onTimeUpdate={(e) => handlers.onTimeUpdate(slot, e)}
+      onPlay={() => handlers.onPlay(slot)}
+      onPause={(e) => handlers.onPause(slot, e)}
+      onEnded={() => handlers.onEnded(slot)}
+      onError={(e) => handlers.onError(slot, e)}
+    />
+  );
+});
+
+export const VideoPlayer = memo(function VideoPlayer(props) {
+  const { recording } = props;
+
+  const segKey = useMemo(
+    () => JSON.stringify(normalizeSegments(recording)),
+    [recording]
+  );
+  const segments = useMemo(() => JSON.parse(segKey), [segKey]);
+
+  return <VideoPlayerInner key={segKey} segments={segments} {...props} />;
+});
+
+function VideoPlayerInner({
   recording,
+  segments,
   durationMinutes,
   candidateName,
   large = false,
@@ -110,128 +289,122 @@ export function VideoPlayer({
   playerRef,
   recordingMode,
   messages,
-  setduration = () => {},
+  setduration,
 }) {
-  const [isFullscreen, setIsFullscreen] = useState(false);
-
-  const rawSegments = normalizeSegments(recording);
-  const segKey = JSON.stringify(rawSegments);
-  const segments = useMemo(() => rawSegments, [segKey]);
-  const urls = segments.map((s) => s.url);
-
+  const urls = useMemo(() => segments.map((s) => s.url), [segments]);
+  const hasVideo = urls.length > 0;
   const live = recording?.status === "recording";
 
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const [time, setTime] = useState(startAt);
   const [error, setError] = useState("");
-
   const [active, setActive] = useState(0);
-  const [slots, setSlots] = useState([0, segments.length > 1 ? 1 : -1]);
+  const [slots, setSlots] = useState(() => [0, segments.length > 1 ? 1 : -1]);
   const [durations, setDurations] = useState(() =>
     segments.map((s) => s.duration)
   );
+
+  const [timeStore] = useState(() => createTimeStore(Math.max(0, startAt || 0)));
 
   const containerRef = useRef(null);
   const videoRefs = useRef([null, null]);
   const activeRef = useRef(0);
   const segRef = useRef(0);
-  const slotsRef = useRef([0, segments.length > 1 ? 1 : -1]);
+  const slotsRef = useRef(slots);
   const playingRef = useRef(false);
   const pendingRef = useRef(null);
-  const startRef = useRef(0);
-  const urlsRef = useRef(urls);
-  const offsetsRef = useRef([]);
-  const durationsRef = useRef(durations);
-  const totalRef = useRef(0);
   const pendingSegSeekRef = useRef(null);
+  const pendingStartRef = useRef(startAt > 0 ? startAt : null);
+  const appliedStartRef = useRef(startAt);
+  const durationsRef = useRef(durations);
+  const offsetsRef = useRef([]);
+  const totalRef = useRef(0);
+  const onDurationRef = useRef(setduration);
 
-  const offsets = useMemo(() => {
+  const fallbackTotal =
+    Number(recording?.durationSec) || Number(durationMinutes || 0) * 60;
+
+  const { offsets, total, allKnown } = useMemo(() => {
     let acc = 0;
-    return durations.map((d) => {
+    const offs = durations.map((d) => {
       const start = acc;
       acc += d || 0;
       return start;
     });
-  }, [durations]);
+    const known = durations.length > 0 && durations.every((d) => d > 0);
+    return {
+      offsets: offs,
+      allKnown: known,
+      total: known ? acc : Math.max(acc, fallbackTotal),
+    };
+  }, [durations, fallbackTotal]);
 
-  const knownSum = durations.reduce((a, d) => a + (d || 0), 0);
-  const allKnown = durations.length > 0 && durations.every((d) => d > 0);
-  const fallbackTotal =
-    Number(recording?.durationSec) || Number(durationMinutes || 0) * 60;
-  const total = allKnown ? knownSum : Math.max(knownSum, fallbackTotal);
-
-  urlsRef.current = urls;
-  offsetsRef.current = offsets;
-  durationsRef.current = durations;
-  totalRef.current = total;
+  useLayoutEffect(() => {
+    offsetsRef.current = offsets;
+    totalRef.current = total;
+    onDurationRef.current = setduration;
+  });
 
   useEffect(() => {
-    setduration(total);
+    onDurationRef.current?.(total);
   }, [total]);
 
-  const setDurationFor = (idx, value) => {
+  const setDurationFor = useCallback((idx, value) => {
     if (idx < 0 || !Number.isFinite(value) || value <= 0) return;
-    setDurations((prev) => {
-      if (Math.abs((prev[idx] || 0) - value) < 0.01) return prev;
-      const next = [...prev];
-      next[idx] = value;
-      return next;
-    });
-  };
+    const prev = durationsRef.current;
+    if (Math.abs((prev[idx] || 0) - value) < 0.01) return;
+    const next = [...prev];
+    next[idx] = value;
+    durationsRef.current = next;
+    setDurations(next);
+  }, []);
 
-  const updateDuration = (slot, video) => {
-    const idx = slotsRef.current[slot];
-    if (idx < 0) return;
+  const updateDuration = useCallback(
+    (slot, video) => {
+      const idx = slotsRef.current[slot];
+      if (idx < 0) return;
 
-    let d = video.duration;
-    if (!(Number.isFinite(d) && d > 0) && video.seekable.length > 0) {
-      d = video.seekable.end(video.seekable.length - 1);
-    }
-    setDurationFor(idx, d);
-  };
+      let d = video.duration;
+      if (!(Number.isFinite(d) && d > 0) && video.seekable.length > 0) {
+        d = video.seekable.end(video.seekable.length - 1);
+      }
+      setDurationFor(idx, d);
+    },
+    [setDurationFor]
+  );
 
-  const locate = (t) => {
-    const offs = offsetsRef.current;
-    const durs = durationsRef.current;
+  const commitSwap = useCallback(
+    (slot, idx) => {
+      const prev = activeRef.current;
 
-    let idx = 0;
-    for (let i = 0; i < offs.length; i++) {
-      if (t >= offs[i]) idx = i;
-    }
+      activeRef.current = slot;
+      segRef.current = idx;
 
-    const local = Math.max(0, t - (offs[idx] || 0));
-    const d = durs[idx];
-    return { idx, local: d > 0 ? Math.min(local, d) : local };
-  };
+      const nextIdx = idx + 1 < urls.length ? idx + 1 : -1;
+      const nextSlots = [...slotsRef.current];
+      nextSlots[slot] = idx;
+      nextSlots[prev] = nextIdx;
+      slotsRef.current = nextSlots;
 
-  const commitSwap = (slot, idx) => {
-    const prev = activeRef.current;
+      setActive(slot);
+      setSlots(nextSlots);
 
-    activeRef.current = slot;
-    segRef.current = idx;
+      const nv = videoRefs.current[slot];
+      if (nv) {
+        timeStore.set((offsetsRef.current[idx] || 0) + nv.currentTime);
+        const isPlaying = !nv.paused;
+        setPlaying(isPlaying);
+        playingRef.current = isPlaying;
+      }
 
-    const nextIdx = idx + 1 < urlsRef.current.length ? idx + 1 : -1;
-    const nextSlots = [...slotsRef.current];
-    nextSlots[slot] = idx;
-    nextSlots[prev] = nextIdx;
-    slotsRef.current = nextSlots;
+      videoRefs.current[prev]?.pause();
+    },
+    [urls.length, timeStore]
+  );
 
-    setActive(slot);
-    setSlots(nextSlots);
-
-    const nv = videoRefs.current[slot];
-    if (nv) {
-      setTime((offsetsRef.current[idx] || 0) + nv.currentTime);
-      setPlaying(!nv.paused);
-      playingRef.current = !nv.paused;
-    }
-
-    videoRefs.current[prev]?.pause();
-  };
-
-  const finishPending = () => {
+  const finishPending = useCallback(() => {
     const p = pendingRef.current;
     if (!p || p.finishing) return;
 
@@ -274,88 +447,91 @@ export function VideoPlayer({
       pendingRef.current = null;
       commitSwap(p.slot, p.idx);
     }
-  };
+  }, [commitSwap]);
 
-  const queueSwitch = (idx, local, autoplay) => {
-    const slot = 1 - activeRef.current;
+  const queueSwitch = useCallback(
+    (idx, local, autoplay) => {
+      const slot = 1 - activeRef.current;
 
-    videoRefs.current[slot]?.pause();
-    pendingRef.current = { slot, idx, local, autoplay, seeking: false };
+      videoRefs.current[slot]?.pause();
+      pendingRef.current = { slot, idx, local, autoplay, seeking: false };
 
-    if (slotsRef.current[slot] !== idx) {
-      const next = [...slotsRef.current];
-      next[slot] = idx;
-      slotsRef.current = next;
-      setSlots(next);
-    } else {
-      finishPending();
-    }
-  };
+      if (slotsRef.current[slot] !== idx) {
+        const next = [...slotsRef.current];
+        next[slot] = idx;
+        slotsRef.current = next;
+        setSlots(next);
+      } else {
+        finishPending();
+      }
+    },
+    [finishPending]
+  );
 
-  const seekTo = (seconds, autoplay = playingRef.current) => {
-    if (live || urlsRef.current.length === 0 || !Number.isFinite(seconds)) {
-      return;
-    }
+  const seekTo = useCallback(
+    (seconds, autoplay = playingRef.current) => {
+      if (live || urls.length === 0 || !Number.isFinite(seconds)) return;
 
-    const max = totalRef.current;
-    if (max <= 0) return;
+      const max = totalRef.current;
+      if (max <= 0) return;
 
-    const t = clamp(seconds, 0, max);
-    const { idx, local } = locate(t);
+      const t = clamp(seconds, 0, max);
+      const { idx, local } = locate(t, offsetsRef.current, durationsRef.current);
 
-    setTime(t);
-    setError("");
+      timeStore.set(t);
+      setError("");
 
-    if (idx === segRef.current && !pendingRef.current) {
-      const v = videoRefs.current[activeRef.current];
-      if (!v) return;
+      if (idx === segRef.current && !pendingRef.current) {
+        const v = videoRefs.current[activeRef.current];
+        if (!v) return;
 
-      try {
-        v.currentTime = local;
-      } catch {
-        setError("Unable to seek this recording.");
+        try {
+          v.currentTime = local;
+        } catch {
+          setError("Unable to seek this recording.");
+          return;
+        }
+
+        if (autoplay && v.paused) v.play().catch(() => {});
         return;
       }
 
-      if (autoplay && v.paused) v.play().catch(() => {});
-      return;
-    }
+      queueSwitch(idx, local, autoplay);
+    },
+    [live, urls.length, queueSwitch, timeStore]
+  );
 
-    queueSwitch(idx, local, autoplay);
-  };
+  const seekToSegment = useCallback(
+    ({ segmentId, fallbackIndex = 0, seconds = 0 }) => {
+      if (live || urls.length === 0) return;
 
-  const seekToSegment = ({ segmentId, fallbackIndex = 0, seconds = 0 }) => {
-    if (live || urlsRef.current.length === 0) return;
+      const byId = segmentId
+        ? segments.findIndex((s) => s.segmentId === segmentId)
+        : -1;
 
-    const byId = segmentId
-      ? segments.findIndex((s) => s.segmentId === segmentId)
-      : -1;
+      const idx = clamp(byId >= 0 ? byId : fallbackIndex, 0, urls.length - 1);
 
-    const idx = clamp(
-      byId >= 0 ? byId : fallbackIndex,
-      0,
-      urlsRef.current.length - 1
-    );
+      const d = durationsRef.current;
+      const known = d.length > 0 && d.every((x) => x > 0);
 
-    const known =
-      durationsRef.current.length > 0 &&
-      durationsRef.current.every((d) => d > 0);
+      if (!known) {
+        pendingSegSeekRef.current = { idx, seconds };
+        return;
+      }
 
-    if (!known) {
-      pendingSegSeekRef.current = { idx, seconds };
-      return;
-    }
+      seekTo((offsetsRef.current[idx] || 0) + seconds, true);
+    },
+    [live, urls.length, segments, seekTo]
+  );
 
-    seekTo((offsetsRef.current[idx] || 0) + seconds, true);
-  };
+  useImperativeHandle(playerRef, () => ({ seekTo, seekToSegment }), [
+    seekTo,
+    seekToSegment,
+  ]);
 
-  if (playerRef) {
-    playerRef.current = { seekTo, seekToSegment };
-  }
-
-  const togglePlayback = async () => {
+  const togglePlayback = useCallback(async () => {
     const video = videoRefs.current[activeRef.current];
-    if (!video || live || urlsRef.current.length === 0) return;
+    if (!video || live || urls.length === 0) return;
 
     if (pendingRef.current?.autoplay) {
       pendingRef.current.autoplay = false;
@@ -365,7 +541,7 @@ export function VideoPlayer({
     }
 
     if (video.paused) {
-      if (totalRef.current > 0 && time >= totalRef.current - 0.25) {
+      if (totalRef.current > 0 && timeStore.get() >= totalRef.current - 0.25) {
         seekTo(0, true);
         return;
       }
@@ -383,9 +559,9 @@ export function VideoPlayer({
     } else {
       video.pause();
     }
-  };
+  }, [live, urls.length, seekTo, timeStore]);
 
-  const toggleFullscreen = async () => {
+  const toggleFullscreen = useCallback(async () => {
     const el = containerRef.current;
     if (!el) return;
 
@@ -398,49 +574,70 @@ export function VideoPlayer({
     } catch {
       setError("Fullscreen is not supported here.");
     }
-  };
+  }, []);
 
-  const handleEnded = (slot) => {
-    if (slot !== activeRef.current) return;
+  const skipBack = useCallback(
+    () => seekTo(timeStore.get() - 10),
+    [seekTo, timeStore]
+  );
 
-    const next = segRef.current + 1;
+  const skipForward = useCallback(
+    () => seekTo(timeStore.get() + 10),
+    [seekTo, timeStore]
+  );
 
-    if (next < urlsRef.current.length) {
-      queueSwitch(next, 0, true);
-    } else {
-      setPlaying(false);
-      playingRef.current = false;
-    }
-  };
+  const toggleMute = useCallback(() => setMuted((v) => !v), []);
 
-  const handleTimeUpdate = (slot, event) => {
-    if (slot !== activeRef.current || pendingRef.current) return;
-    setTime(
-      (offsetsRef.current[segRef.current] || 0) + event.currentTarget.currentTime
-    );
-  };
+  const cycleSpeed = useCallback(
+    () => setSpeed((v) => (v >= 2 ? 1 : v + 0.5)),
+    []
+  );
 
-  const handlePlay = (slot) => {
+  const handleEnded = useCallback(
+    (slot) => {
+      if (slot !== activeRef.current) return;
+
+      const next = segRef.current + 1;
+      if (next < urls.length) {
+        queueSwitch(next, 0, true);
+      } else {
+        setPlaying(false);
+        playingRef.current = false;
+      }
+    },
+    [urls.length, queueSwitch]
+  );
+
+  const handleTimeUpdate = useCallback(
+    (slot, event) => {
+      if (slot !== activeRef.current || pendingRef.current) return;
+      timeStore.set(
+        (offsetsRef.current[segRef.current] || 0) +
+          event.currentTarget.currentTime
+      );
+    },
+    [timeStore]
+  );
+
+  const handlePlay = useCallback((slot) => {
     if (slot !== activeRef.current) return;
     setPlaying(true);
     playingRef.current = true;
-  };
+  }, []);
 
-  const handlePause = (slot, event) => {
-    if (slot !== activeRef.current) return;
+  const handlePause = useCallback(
+    (slot, event) => {
+      if (slot !== activeRef.current) return;
 
-    if (
-      event.currentTarget.ended &&
-      segRef.current + 1 < urlsRef.current.length
-    ) {
-      return;
-    }
+      if (event.currentTarget.ended && segRef.current + 1 < urls.length) return;
 
-    setPlaying(false);
-    playingRef.current = false;
-  };
+      setPlaying(false);
+      playingRef.current = false;
+    },
+    [urls.length]
+  );
 
-  const handleError = (slot, event) => {
+  const handleError = useCallback((slot, event) => {
     if (!event.currentTarget.getAttribute("src")) return;
 
     const p = pendingRef.current;
@@ -450,29 +647,32 @@ export function VideoPlayer({
       playingRef.current = false;
       setError("The recording could not be loaded.");
     }
-  };
+  }, []);
 
-  useEffect(() => {
-    const initialSlots = [0, segments.length > 1 ? 1 : -1];
-    const start = Math.max(0, startAt || 0);
+  const register = useCallback((slot, el) => {
+    videoRefs.current[slot] = el;
+  }, []);
 
-    pendingRef.current = null;
-    pendingSegSeekRef.current = null;
-    activeRef.current = 0;
-    segRef.current = 0;
-    slotsRef.current = initialSlots;
-    playingRef.current = false;
-    startRef.current = start;
-
-    setActive(0);
-    setSlots(initialSlots);
-    setDurations(segments.map((s) => s.duration));
-    setPlaying(false);
-    setError("");
-    setTime(start);
-
-    videoRefs.current.forEach((v) => v && v.pause());
-  }, [segments]);
+  const handlers = useMemo(
+    () => ({
+      updateDuration,
+      finishPending,
+      onTimeUpdate: handleTimeUpdate,
+      onPlay: handlePlay,
+      onPause: handlePause,
+      onEnded: handleEnded,
+      onError: handleError,
+    }),
+    [
+      updateDuration,
+      finishPending,
+      handleTimeUpdate,
+      handlePlay,
+      handlePause,
+      handleEnded,
+      handleError,
+    ]
+  );
 
   useEffect(() => {
     if (live) return undefined;
@@ -516,35 +716,29 @@ export function VideoPlayer({
         p.load();
       });
     };
-  }, [segments, live]);
+  }, [segments, live, setDurationFor]);
 
   useEffect(() => {
-    if (startRef.current > 0 && allKnown) {
-      const t = startRef.current;
-      startRef.current = 0;
+    if (appliedStartRef.current !== startAt) {
+      appliedStartRef.current = startAt;
+      pendingStartRef.current = Math.max(0, startAt || 0);
+      timeStore.set(pendingStartRef.current);
+    }
+
+    if (!allKnown) return;
+
+    if (pendingStartRef.current !== null) {
+      const t = pendingStartRef.current;
+      pendingStartRef.current = null;
       seekTo(t, false);
     }
 
-    if (pendingSegSeekRef.current && allKnown) {
+    if (pendingSegSeekRef.current) {
       const pending = pendingSegSeekRef.current;
       pendingSegSeekRef.current = null;
       seekTo((offsetsRef.current[pending.idx] || 0) + pending.seconds, true);
     }
-  }, [allKnown, offsets]);
-
-  useEffect(() => {
-    videoRefs.current.forEach((v) => {
-      if (!v) return;
-      v.defaultPlaybackRate = speed;
-      v.playbackRate = speed;
-    });
-  }, [speed, slots]);
-
-  useEffect(() => {
-    videoRefs.current.forEach((v) => {
-      if (v) v.muted = muted;
-    });
-  }, [muted, slots]);
+  }, [allKnown, seekTo, startAt, timeStore]);
 
   useEffect(() => {
     const onChange = () =>
@@ -554,11 +748,9 @@ export function VideoPlayer({
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
 
-  const hasVideo = urls.length > 0;
   const controlsDisabled = live || !hasVideo;
   const seekDisabled = controlsDisabled || total <= 0;
   const stageClickable = !large && onExpand && !isFullscreen;
-
   const showCaptions = recordingMode === "camera_only";
 
   return (
@@ -576,49 +768,22 @@ export function VideoPlayer({
           isFullscreen ? "min-h-0 flex-1" : "aspect-video",
           stageClickable && "cursor-pointer"
         )}
-        onClick={stageClickable ? () => onExpand(time) : undefined}
+        onClick={stageClickable ? () => onExpand(timeStore.get()) : undefined}
         data-testid="video-stage"
       >
         {hasVideo ? (
-          [0, 1].map((slot) => {
-            const idx = slots[slot];
-            const src = idx >= 0 ? urls[idx] : undefined;
-
-            return (
-              <video
-                key={slot}
-                ref={(el) => {
-                  videoRefs.current[slot] = el;
-                }}
-                src={src}
-                className={cn(
-                  "absolute inset-0 h-full w-full object-contain",
-                  slot === active
-                    ? "opacity-100"
-                    : "pointer-events-none opacity-0"
-                )}
-                aria-hidden={slot !== active}
-                playsInline
-                preload="auto"
-                onLoadStart={(e) => {
-                  e.currentTarget.defaultPlaybackRate = speed;
-                  e.currentTarget.playbackRate = speed;
-                  e.currentTarget.muted = muted;
-                }}
-                onLoadedMetadata={(e) => updateDuration(slot, e.currentTarget)}
-                onDurationChange={(e) => updateDuration(slot, e.currentTarget)}
-                onProgress={(e) => updateDuration(slot, e.currentTarget)}
-                onLoadedData={finishPending}
-                onCanPlay={finishPending}
-                onSeeked={finishPending}
-                onTimeUpdate={(e) => handleTimeUpdate(slot, e)}
-                onPlay={() => handlePlay(slot)}
-                onPause={(e) => handlePause(slot, e)}
-                onEnded={() => handleEnded(slot)}
-                onError={(e) => handleError(slot, e)}
-              />
-            );
-          })
+          [0, 1].map((slot) => (
+            <VideoSlot
+              key={slot}
+              slot={slot}
+              src={slots[slot] >= 0 ? urls[slots[slot]] : undefined}
+              isActive={slot === active}
+              speed={speed}
+              muted={muted}
+              register={register}
+              handlers={handlers}
+            />
+          ))
         ) : (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center text-sm text-slate-400">
             <Circle className="h-8 w-8" />
@@ -646,9 +811,13 @@ export function VideoPlayer({
           </span>
         </div>
 
-       {showCaptions && hasVideo && (
-  <CaptionOverlay messages={messages} time={time} isFullscreen={isFullscreen} />
-)}
+        {showCaptions && hasVideo && (
+          <CaptionOverlay
+            messages={messages}
+            store={timeStore}
+            isFullscreen={isFullscreen}
+          />
+        )}
 
         {!playing && !live && hasVideo && (
           <button
@@ -676,72 +845,41 @@ export function VideoPlayer({
       {error && <p className="px-4 pt-3 text-sm text-rose-400">{error}</p>}
 
       <div className="space-y-2.5 px-4 pb-3 pt-3">
-        <div className="relative px-1 py-2" data-testid="video-timeline">
-          <input
-            type="range"
-            min={0}
-            max={total > 0 ? total : 1}
-            step={0.1}
-            value={Math.min(time, total || 0)}
-            disabled={seekDisabled}
-            onChange={(e) => seekTo(Number(e.target.value))}
-            aria-label="Seek video"
-            className="block w-full cursor-pointer accent-blue-500 disabled:cursor-not-allowed"
-          />
-        </div>
+        <TimeSlider
+          store={timeStore}
+          total={total}
+          disabled={seekDisabled}
+          onSeek={seekTo}
+        />
 
         <div className="flex items-center gap-1 text-slate-300">
           <Ctl
-            onClick={() => void togglePlayback()}
+            onClick={togglePlayback}
             disabled={controlsDisabled}
             label={playing ? "Pause" : "Play"}
             testId="video-play-toggle"
           >
-            {playing ? (
-              <Pause className="h-4 w-4" />
-            ) : (
-              <Play className="h-4 w-4" />
-            )}
+            {playing ? pauseIcon : playIcon}
           </Ctl>
 
-          <Ctl
-            onClick={() => seekTo(time - 10)}
-            disabled={seekDisabled}
-            label="Back 10s"
-          >
-            <RotateCcw className="h-4 w-4" />
+          <Ctl onClick={skipBack} disabled={seekDisabled} label="Back 10s">
+            {backIcon}
           </Ctl>
 
-          <Ctl
-            onClick={() => seekTo(time + 10)}
-            disabled={seekDisabled}
-            label="Forward 10s"
-          >
-            <RotateCw className="h-4 w-4" />
+          <Ctl onClick={skipForward} disabled={seekDisabled} label="Forward 10s">
+            {forwardIcon}
           </Ctl>
 
-          <Ctl
-            onClick={() => setMuted((value) => !value)}
-            label={muted ? "Unmute" : "Mute"}
-          >
-            {muted ? (
-              <VolumeX className="h-4 w-4" />
-            ) : (
-              <Volume2 className="h-4 w-4" />
-            )}
+          <Ctl onClick={toggleMute} label={muted ? "Unmute" : "Mute"}>
+            {muted ? muteIcon : unmuteIcon}
           </Ctl>
 
-          <span
-            className="ml-2 font-mono text-xs tabular-nums text-slate-400"
-            data-testid="video-time"
-          >
-            {formatClock(time)} / {formatClock(total)}
-          </span>
+          <TimeLabel store={timeStore} total={total} />
 
           <div className="ml-auto flex items-center gap-1">
             <button
               type="button"
-              onClick={() => setSpeed((value) => (value >= 2 ? 1 : value + 0.5))}
+              onClick={cycleSpeed}
               className="rounded px-2 py-1 font-mono text-xs text-slate-300 hover:bg-white/10"
               data-testid="video-speed-button"
             >
@@ -749,15 +887,11 @@ export function VideoPlayer({
             </button>
 
             <Ctl
-              onClick={() => void toggleFullscreen()}
+              onClick={toggleFullscreen}
               label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
               testId="video-fullscreen-button"
             >
-              {isFullscreen ? (
-                <Minimize className="h-4 w-4" />
-              ) : (
-                <Maximize className="h-4 w-4" />
-              )}
+              {isFullscreen ? exitFullscreenIcon : enterFullscreenIcon}
             </Ctl>
           </div>
         </div>
@@ -765,20 +899,6 @@ export function VideoPlayer({
     </div>
   );
 }
-
-const Ctl = ({ children, onClick, disabled, label, testId }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    disabled={disabled}
-    aria-label={label}
-    title={label}
-    data-testid={testId}
-    className="flex h-8 w-8 items-center justify-center rounded-md transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40"
-  >
-    {children}
-  </button>
-);
 
 export const ScreenAndCameraPlayer = (props) => (
   <VideoPlayer {...props} recordingMode="screen_and_camera" />
@@ -789,9 +909,6 @@ export const CameraOnlyPlayer = (props) => (
 );
 
 export function InterviewPlayer(props) {
-  console.log(props?.recordingMode,"mode")
-  console.log(props?.messages,"messages")
-
   return props.recordingMode === "camera_only" ? (
     <CameraOnlyPlayer {...props} />
   ) : (

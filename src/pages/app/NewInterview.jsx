@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
@@ -10,6 +10,8 @@ import {
   Mail,
   Building2,
   Clock,
+  FileText,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,7 +20,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { PageHeader, Panel } from "@/components/common/Layout";
 import { Restricted } from "@/components/common/Restricted";
 import { SuccessState } from "@/components/common/States";
-import { interviewsService } from "@/services";
+import { interviewsService, resumesService } from "@/services";
+import { useAsync } from "@/hooks/useAsync";
 import { useSession } from "@/context/SessionContext";
 
 const SUGGESTED = [
@@ -99,6 +102,11 @@ const EXPERIENCE_LEVELS = [
 
 const MAX_WEIGHT = 50;
 const WEIGHT_STEP = 5;
+const TOTAL_WEIGHT = 100;
+const MAX_SKILLS = 10;
+const MIN_DURATION = 5;
+const MAX_DURATION = 15;
+const RESUME_QUESTION_SHARE = 0.6;
 
 const DEFAULT_CRITERIA = [
   {
@@ -128,56 +136,179 @@ const DEFAULT_CRITERIA = [
   },
 ];
 
+const RESUME_MODES = [
+  { id: "none", label: "Role skills only" },
+  { id: "deep", label: "Deep-dive" },
+];
+
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+const levelLabel = (value) =>
+  EXPERIENCE_LEVELS.find((l) => l.value === value)?.label ?? "Not detected";
+
+const parseStored = (value) => {
+  if (!value) return null;
+  if (typeof value === "string") {
+    try {
+      return JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+  return value;
+};
+
+const formatDate = (value) => {
+  if (!value) return "";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime())
+    ? String(value)
+    : d.toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      });
+};
+
+const nameList = (items) => [
+  ...new Set(
+    (Array.isArray(items) ? items : [])
+      .map((i) => (typeof i === "string" ? i : i?.name))
+      .filter(Boolean)
+  ),
+];
+
+const toResumeRecord = (row) => {
+  const stored = parseStored(row?.resume);
+  if (!stored) return null;
+
+  const profile =
+    stored.profile ?? (Array.isArray(stored) ? { skills: stored } : stored);
+
+  const estimatedLevel = EXPERIENCE_LEVELS.some(
+    (l) => l.value === profile?.estimatedLevel
+  )
+    ? profile.estimatedLevel
+    : null;
+
+  return {
+    id: row.id,
+    fileName: row.fileName || stored.file?.name || "Resume",
+    updatedAt: formatDate(
+      row.updatedAt || row.createdAt || stored.file?.processedAt
+    ),
+    estimatedLevel,
+    estimatedLevelLabel: estimatedLevel ? levelLabel(estimatedLevel) : "",
+    skills: nameList(profile?.skills),
+    projects: nameList(profile?.projects),
+  };
+};
+
+const resumeCardClass = (active) =>
+  `flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-colors ${
+    active
+      ? "border-blue-600 bg-blue-50 ring-1 ring-blue-600"
+      : "border-blue-100 bg-white hover:bg-blue-50"
+  }`;
 
 function SkillsInput({ value, onChange, error }) {
   const [draft, setDraft] = useState("");
-  const add = (s) => {
-    const v = s.trim().replace(/,$/, "");
-    if (v && !value.includes(v) && value.length < 10) onChange([...value, v]);
+  const atLimit = value.length >= MAX_SKILLS;
+
+  const addMany = (raw) => {
+    const parts = raw
+      .split(/[,\n]/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (!parts.length) return;
+
+    const next = [...value];
+    for (const p of parts) {
+      if (next.length >= MAX_SKILLS) break;
+      if (!next.some((x) => x.toLowerCase() === p.toLowerCase())) next.push(p);
+    }
+    if (next.length !== value.length) onChange(next);
+  };
+
+  const add = (raw) => {
+    addMany(raw);
     setDraft("");
   };
+
+  const handleChange = (e) => {
+    const v = e.target.value;
+    if (/[,\n]/.test(v)) {
+      add(v);
+      return;
+    }
+    setDraft(v);
+  };
+
   return (
     <div>
-      <div
-        className={`flex min-h-[42px] flex-wrap items-center gap-1.5 rounded-md border bg-white px-2 py-1.5 focus-within:ring-2 focus-within:ring-blue-600/20 ${error ? "border-rose-300" : "border-input"}`}
-        data-testid="skills-input-wrapper"
-      >
-        {value.map((s) => (
-          <span
-            key={s}
-            className="inline-flex items-center gap-1 rounded-md bg-slate-900 py-1 pl-2 pr-1 text-xs font-medium text-white"
-            data-testid={`skill-chip-${slug(s)}`}
-          >
-            {s}
-            <button
-              type="button"
-              onClick={() => onChange(value.filter((x) => x !== s))}
-              className="rounded p-0.5 hover:bg-white/20"
-              aria-label={`Remove ${s}`}
+      <div className="flex items-start gap-2">
+        <div
+          className={`flex min-h-[42px] flex-1 flex-wrap items-center gap-1.5 rounded-md border bg-white px-2 py-1.5 focus-within:ring-2 focus-within:ring-blue-600/20 ${error ? "border-rose-300" : "border-input"}`}
+          data-testid="skills-input-wrapper"
+        >
+          {value.map((s) => (
+            <span
+              key={s}
+              className="inline-flex items-center gap-1 rounded-md bg-slate-900 py-1 pl-2 pr-1 text-xs font-medium text-white"
+              data-testid={`skill-chip-${slug(s)}`}
             >
-              <X className="h-3 w-3" />
-            </button>
-          </span>
-        ))}
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === ",") {
-              e.preventDefault();
-              add(draft);
+              {s}
+              <button
+                type="button"
+                onClick={() => onChange(value.filter((x) => x !== s))}
+                className="rounded p-0.5 hover:bg-white/20"
+                aria-label={`Remove ${s}`}
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+          <input
+            value={draft}
+            onChange={handleChange}
+            onBlur={() => draft.trim() && add(draft)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                add(draft);
+              }
+              if (e.key === "Backspace" && !draft && value.length)
+                onChange(value.slice(0, -1));
+            }}
+            enterKeyHint="done"
+            autoComplete="off"
+            autoCorrect="off"
+            disabled={atLimit}
+            placeholder={
+              atLimit
+                ? "Skill limit reached"
+                : value.length
+                  ? "Add another…"
+                  : "Type a skill, then tap Add"
             }
-            if (e.key === "Backspace" && !draft && value.length)
-              onChange(value.slice(0, -1));
-          }}
-          placeholder={
-            value.length ? "Add another…" : "Type a skill and press Enter"
-          }
-          className="min-w-[140px] flex-1 bg-transparent px-1 py-1 text-sm outline-none"
-          data-testid="skills-input"
-        />
+            className="min-w-[140px] flex-1 bg-transparent px-1 py-1 text-sm outline-none disabled:cursor-not-allowed"
+            data-testid="skills-input"
+          />
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => add(draft)}
+          disabled={!draft.trim() || atLimit}
+          className="h-[42px] shrink-0"
+          data-testid="skills-add-button"
+        >
+          Add
+        </Button>
       </div>
+      <p className="mt-1.5 text-xs text-slate-500">
+        {value.length} / {MAX_SKILLS} skills
+      </p>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {SUGGESTED.filter((s) => !value.includes(s))
           .slice(0, 7)
@@ -186,7 +317,8 @@ function SkillsInput({ value, onChange, error }) {
               type="button"
               key={s}
               onClick={() => add(s)}
-              className="rounded-md border border-dashed border-slate-300 px-2 py-0.5 text-xs text-slate-600 hover:border-slate-400 hover:bg-white"
+              disabled={atLimit}
+              className="rounded-md border border-dashed border-slate-300 px-2 py-1 text-xs text-slate-600 hover:border-slate-400 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
               data-testid={`skill-suggestion-${slug(s)}`}
             >
               + {s}
@@ -264,8 +396,16 @@ function RadioCards({
 
 function CriteriaWeights({ value, onChange, error }) {
   const total = value.reduce((sum, c) => sum + c.weight, 0);
-  const update = (index, weight) =>
-    onChange(value.map((c, i) => (i === index ? { ...c, weight } : c)));
+  const remaining = TOTAL_WEIGHT - total;
+
+  const update = (index, weight) => {
+    const allowed = Math.max(0, value[index].weight + remaining);
+    const nextWeight = Math.min(weight, allowed);
+
+    onChange(
+      value.map((c, i) => (i === index ? { ...c, weight: nextWeight } : c))
+    );
+  };
 
   return (
     <div data-testid="criteria-weights">
@@ -303,11 +443,15 @@ function CriteriaWeights({ value, onChange, error }) {
         ))}
       </div>
       <div className="mt-3 flex items-center justify-between gap-3">
-        <p className={`text-xs ${error ? "text-rose-600" : "text-slate-500"}`}>
-          {error || "Choose a weight for each criterion. They must add up to 100%."}
+        <p
+          className={`text-xs ${error && remaining !== 0 ? "text-rose-600" : "text-slate-500"}`}
+        >
+          {remaining > 0
+            ? `${remaining}% left to assign. The total must be 100%.`
+            : "All 100% assigned. Lower one criterion to raise another."}
         </p>
         <span
-          className={`shrink-0 rounded-md px-3 py-1 text-sm font-semibold ${total === 100 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}
+          className={`shrink-0 rounded-md px-3 py-1 text-sm font-semibold ${total === TOTAL_WEIGHT ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}
           data-testid="criteria-total"
         >
           Total {total}%
@@ -317,7 +461,179 @@ function CriteriaWeights({ value, onChange, error }) {
   );
 }
 
-function Preview({ form }) {
+function ResumePanel({
+  resumes,
+  loading,
+  loadError,
+  onRetry,
+  selectedId,
+  onSelect,
+  onRemove,
+  mode,
+  onModeChange,
+  focus,
+  onToggleFocus,
+  error,
+}) {
+  const selected = resumes.find((r) => r.id === selectedId);
+  const selectedProjects = selected?.projects ?? [];
+
+  return (
+    <Panel
+      title="Resume"
+      description="Optional. Pick a saved resume to get questions about your own experience."
+      bodyClassName="space-y-4"
+    >
+      {loading ? (
+        <p
+          className="flex items-center gap-2 text-sm text-blue-500"
+          data-testid="resume-loading"
+        >
+          <Loader2 className="h-4 w-4 animate-spin" />
+          Loading your resumes…
+        </p>
+      ) : loadError ? (
+        <div
+          className="flex items-center justify-between gap-3 rounded-lg border border-rose-100 bg-rose-50 p-3"
+          data-testid="resume-load-error"
+        >
+          <p className="text-sm text-rose-700">
+            Could not load your resumes.
+          </p>
+          <button
+            type="button"
+            onClick={onRetry}
+            className="shrink-0 text-xs font-medium text-rose-700 underline"
+          >
+            Try again
+          </button>
+        </div>
+      ) : (
+        <div
+          role="radiogroup"
+          aria-label="Saved resumes"
+          className="space-y-2"
+          data-testid="resume-list"
+        >
+          <button
+            type="button"
+            role="radio"
+            aria-checked={!selectedId}
+            onClick={() => onSelect(null)}
+            className={resumeCardClass(!selectedId)}
+            data-testid="resume-none"
+          >
+            <span className="text-sm font-medium text-blue-900">
+              Continue without a resume
+            </span>
+          </button>
+
+          {resumes.length === 0 && (
+            <p className="px-1 text-xs text-blue-500">
+              You have no processed resumes yet.
+            </p>
+          )}
+
+          {resumes.map((r) => (
+            <button
+              key={r.id}
+              type="button"
+              role="radio"
+              aria-checked={selectedId === r.id}
+              onClick={() => onSelect(r.id)}
+              className={resumeCardClass(selectedId === r.id)}
+              data-testid={`resume-${r.id}`}
+            >
+              <FileText className="h-5 w-5 shrink-0 text-blue-600" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-blue-900">
+                  {r.fileName}
+                </span>
+                <span className="block text-xs text-blue-500">
+                  {r.estimatedLevelLabel || levelLabel(r.estimatedLevel)} ·{" "}
+                  {r.skills?.length ?? 0} skills · Updated {r.updatedAt}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {selected && (
+        <div className="space-y-4 border-t border-blue-100 pt-4">
+          <div>
+            <p className="mb-2 text-xs font-medium text-blue-900">
+              How much should the resume matter?
+            </p>
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-blue-50 p-1">
+              {RESUME_MODES.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => onModeChange(m.id)}
+                  className={`rounded-lg px-2 py-2 text-xs font-medium ${
+                    mode === m.id
+                      ? "bg-blue-600 text-white"
+                      : "text-blue-700 hover:bg-blue-100"
+                  }`}
+                  data-testid={`resume-mode-${m.id}`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {mode !== "none" &&
+            (selectedProjects.length > 0 ? (
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium text-blue-900">
+                  Ask me about
+                </p>
+                {selectedProjects.map((p) => (
+                  <label
+                    key={p}
+                    className="flex cursor-pointer items-center gap-2 text-sm text-blue-900"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={focus.includes(p)}
+                      onChange={() => onToggleFocus(p)}
+                      className="accent-blue-600"
+                    />
+                    {p}
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-blue-500">
+                No projects were found in this resume. Questions will use your
+                skills and experience.
+              </p>
+            ))}
+
+          <button
+            type="button"
+            onClick={() => onRemove(selected.id)}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-800"
+            data-testid="resume-remove"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Delete this resume
+          </button>
+        </div>
+      )}
+
+      {error && <p className="text-sm text-rose-600">{error}</p>}
+
+      <p className="text-xs text-blue-500">
+        Your resume shapes the questions, not your score.
+      </p>
+    </Panel>
+  );
+}
+
+function Preview({ form, resume, resumeMode, resumeFocus }) {
   const type = INTERVIEW_TYPES.find((t) => t.value === form.interviewType);
   const level = EXPERIENCE_LEVELS.find((l) => l.value === form.experienceLevel);
   const usesSkills = type?.usesSkills ?? true;
@@ -331,6 +647,13 @@ function Preview({ form }) {
         .filter((c) => c.weight > 0)
         .slice(0, 4)
         .map((c) => ({ title: c.name, text: c.description }));
+
+  const showResumeNote = !!resume && resumeMode !== "none";
+  const totalQuestions = Math.max(2, Math.round(form.durationMinutes / 1.5));
+  const resumeQuestions = Math.max(
+    1,
+    Math.round(totalQuestions * RESUME_QUESTION_SHARE)
+  );
 
   return (
     <div className="sticky top-24 space-y-4" data-testid="interview-preview">
@@ -353,6 +676,11 @@ function Preview({ form }) {
             <span className="rounded-md bg-white/10 px-2 py-0.5 text-xs text-slate-200">
               {level?.label}
             </span>
+            {showResumeNote && (
+              <span className="rounded-md bg-blue-500/20 px-2 py-0.5 text-xs text-blue-200">
+                Resume used
+              </span>
+            )}
           </div>
         </div>
         <div className="space-y-3 px-5 py-4 text-sm">
@@ -362,7 +690,9 @@ function Preview({ form }) {
           </p>
           <p className="flex items-center gap-2 text-slate-300">
             <Clock className="h-3.5 w-3.5 text-slate-500" />~
-            {form.durationMinutes} {form.durationMinutes === 1 ? "minute" : "minutes"} · camera & microphone
+            {form.durationMinutes}{" "}
+            {form.durationMinutes === 1 ? "minute" : "minutes"} · camera &
+            microphone
           </p>
           <p className="line-clamp-3 text-slate-400">
             {form.description ||
@@ -370,6 +700,26 @@ function Preview({ form }) {
           </p>
         </div>
       </div>
+
+      {showResumeNote && (
+        <div
+          className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-xs text-blue-700"
+          data-testid="resume-preview-note"
+        >
+          <p className="mb-1 flex items-center gap-1.5 font-semibold text-blue-900">
+            <FileText className="h-3.5 w-3.5" />
+            Resume in this interview
+          </p>
+          <p>
+            About {resumeQuestions} of {totalQuestions} questions will be about
+            your experience
+            {resumeFocus.length > 0 &&
+              `: ${resumeFocus.slice(0, 2).join(", ")}`}
+            . Every selected skill is still covered.
+          </p>
+        </div>
+      )}
+
       <Panel
         title="What the AI interviewer will cover"
         bodyClassName="space-y-2.5"
@@ -412,6 +762,20 @@ export default function NewInterviewPage() {
   const { context, user, orgId, orgName } = useSession();
   const navigate = useNavigate();
   const isOrg = context === "organization";
+  const showResume = !isOrg;
+
+  const {
+    data,
+    loading: resumesLoading,
+    error: resumesError,
+    reload: reloadResumes,
+  } = useAsync(
+    () =>
+      showResume
+        ? resumesService.getResumes(user.token)
+        : Promise.resolve(null),
+    [user.token]
+  );
 
   const [form, setForm] = useState({
     title: "",
@@ -424,11 +788,33 @@ export default function NewInterviewPage() {
     criteria: DEFAULT_CRITERIA,
     candidateEmail: orgId ? "" : user.email,
     candidateName: "",
-    durationMinutes: 8,
+    durationMinutes: MAX_DURATION,
+    resumeMode: "none",
+    resumeFocus: [],
   });
   const [created, setCreated] = useState(null);
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState("idle");
+
+  const { resumeMode, resumeFocus } = form;
+  const [resumeId, setResumeId] = useState(null);
+  const [editLevel, setEditLevel] = useState(false);
+  const [titleTouched, setTitleTouched] = useState(false);
+
+  const resumes = useMemo(() => {
+    if (!showResume) return [];
+    const rows = Array.isArray(data) ? data : data?.resume;
+    if (!Array.isArray(rows)) return [];
+    return rows
+      .filter((r) => r?.status == null || r.status === "PROCESSED")
+      .map(toResumeRecord)
+      .filter(Boolean);
+  }, [data, showResume]);
+
+  const resume = showResume
+    ? resumes.find((r) => r.id === resumeId)
+    : undefined;
+  const usingResume = !!resume && resumeMode !== "none";
 
   const usesSkills =
     INTERVIEW_TYPES.find((t) => t.value === form.interviewType)?.usesSkills ??
@@ -444,6 +830,81 @@ export default function NewInterviewPage() {
     setForm((f) => ({ ...f, interviewType: next }));
     setErrors((e) => ({ ...e, skills: undefined, criteria: undefined }));
   };
+
+  useEffect(() => {
+    if (!isOrg && !titleTouched && form.role.trim() && form.company.trim()) {
+      setForm((f) => ({
+        ...f,
+        title: `${f.role.trim()}, ${f.company.trim()}`,
+      }));
+    }
+  }, [isOrg, titleTouched, form.role, form.company]);
+
+  useEffect(() => {
+    if (resumeId && !resumes.some((r) => r.id === resumeId)) {
+      setResumeId(null);
+      setForm((f) => ({ ...f, resumeMode: "none", resumeFocus: [] }));
+      setEditLevel(false);
+    }
+  }, [resumes, resumeId]);
+
+  const selectResume = (id) => {
+    setResumeId(id);
+    setEditLevel(false);
+    setErrors((e) => ({ ...e, resume: undefined }));
+
+    if (!id) {
+      setForm((f) => ({ ...f, resumeMode: "none", resumeFocus: [] }));
+      return;
+    }
+
+    const r = resumes.find((x) => x.id === id);
+    if (!r) return;
+
+    setForm((f) => ({
+      ...f,
+      resumeMode: "deep",
+      resumeFocus: r.projects ?? [],
+      ...(r.estimatedLevel && { experienceLevel: r.estimatedLevel }),
+    }));
+  };
+
+  const removeResume = async (id) => {
+    try {
+      await resumesService.deleteResume(id, user.token);
+      if (resumeId === id) selectResume(null);
+      toast.success("Resume deleted");
+      reloadResumes();
+    } catch (err) {
+      toast.error(err?.message || "Could not delete the resume.");
+    }
+  };
+
+  const changeResumeMode = (next) => {
+    setForm((f) => ({ ...f, resumeMode: next }));
+    setErrors((e) => ({ ...e, resume: undefined }));
+  };
+
+  const toggleFocus = (p) => {
+    setErrors((e) => ({ ...e, resume: undefined }));
+    setForm((f) => ({
+      ...f,
+      resumeFocus: f.resumeFocus.includes(p)
+        ? f.resumeFocus.filter((x) => x !== p)
+        : [...f.resumeFocus, p],
+    }));
+  };
+
+  const addResumeSkill = (s) => {
+    if (form.skills.length >= MAX_SKILLS) return;
+    set("skills")([...form.skills, s]);
+  };
+
+  const resumeSkillSuggestions = resume
+    ? (resume.skills ?? []).filter(
+        (s) => !form.skills.some((x) => x.toLowerCase() === s.toLowerCase())
+      )
+    : [];
 
   const submit = async (e) => {
     e.preventDefault();
@@ -467,7 +928,7 @@ export default function NewInterviewPage() {
     }
 
     const totalWeight = form.criteria.reduce((sum, c) => sum + c.weight, 0);
-    if (totalWeight !== 100) {
+    if (totalWeight !== TOTAL_WEIGHT) {
       err.criteria = `Weights must add up to 100% (currently ${totalWeight}%).`;
     }
 
@@ -477,10 +938,19 @@ export default function NewInterviewPage() {
 
     if (
       !Number.isInteger(form.durationMinutes) ||
-      form.durationMinutes < 1 ||
-      form.durationMinutes > 8
+      form.durationMinutes < MIN_DURATION ||
+      form.durationMinutes > MAX_DURATION
     ) {
-      err.durationMinutes = "Duration must be between 1 and 8 minutes.";
+      err.durationMinutes = `Duration must be between ${MIN_DURATION} and ${MAX_DURATION} minutes.`;
+    }
+
+    if (
+      usingResume &&
+      (resume.projects?.length ?? 0) > 0 &&
+      resumeFocus.length === 0
+    ) {
+      err.resume =
+        "Pick at least one project to ask about, or switch to Role skills only.";
     }
 
     setErrors(err);
@@ -502,9 +972,11 @@ export default function NewInterviewPage() {
               description,
             })),
           durationMinutes: Math.min(
-            8,
-            Math.max(1, Number(form.durationMinutes))
+            MAX_DURATION,
+            Math.max(MIN_DURATION, Number(form.durationMinutes))
           ),
+          resumeMode: usingResume ? resumeMode : "none",
+          resumeFocus: usingResume ? resumeFocus : [],
         },
         context
       );
@@ -589,7 +1061,10 @@ export default function NewInterviewPage() {
                 <Input
                   id="title"
                   value={form.title}
-                  onChange={set("title")}
+                  onChange={(e) => {
+                    setTitleTouched(true);
+                    set("title")(e);
+                  }}
                   placeholder="Senior Backend Engineer — Platform"
                   data-testid="new-interview-title-input"
                 />
@@ -621,7 +1096,7 @@ export default function NewInterviewPage() {
 
             <div className="md:col-span-2">
               <Field
-                label="Description"
+                label={isOrg ? "Description" : "Job description (optional)"}
                 hint="Context helps the AI ask realistic, role-specific questions."
                 htmlFor="desc"
               >
@@ -636,6 +1111,23 @@ export default function NewInterviewPage() {
               </Field>
             </div>
           </Panel>
+
+          {showResume && (
+            <ResumePanel
+              resumes={resumes}
+              loading={resumesLoading}
+              loadError={!!resumesError}
+              onRetry={reloadResumes}
+              selectedId={resumeId}
+              onSelect={selectResume}
+              onRemove={removeResume}
+              mode={resumeMode}
+              onModeChange={changeResumeMode}
+              focus={resumeFocus}
+              onToggleFocus={toggleFocus}
+              error={errors.resume}
+            />
+          )}
 
           <Panel
             title="Interview type"
@@ -655,14 +1147,36 @@ export default function NewInterviewPage() {
             title="Experience level"
             description="Sets the difficulty and the kind of questions the AI asks"
           >
-            <RadioCards
-              name="experienceLevel"
-              ariaLabel="Experience level"
-              value={form.experienceLevel}
-              onChange={set("experienceLevel")}
-              options={EXPERIENCE_LEVELS}
-              testIdPrefix="experience-level"
-            />
+            {usingResume && resume.estimatedLevel && !editLevel ? (
+              <div
+                className="flex items-center justify-between gap-3 rounded-lg border border-blue-100 bg-blue-50 p-3"
+                data-testid="experience-level-detected"
+              >
+                <p className="text-sm text-blue-900">
+                  Detected from your resume:{" "}
+                  <strong>
+                    {resume.estimatedLevelLabel ||
+                      levelLabel(resume.estimatedLevel)}
+                  </strong>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setEditLevel(true)}
+                  className="shrink-0 text-xs font-medium text-blue-600 hover:text-blue-800"
+                >
+                  Change
+                </button>
+              </div>
+            ) : (
+              <RadioCards
+                name="experienceLevel"
+                ariaLabel="Experience level"
+                value={form.experienceLevel}
+                onChange={set("experienceLevel")}
+                options={EXPERIENCE_LEVELS}
+                testIdPrefix="experience-level"
+              />
+            )}
           </Panel>
 
           {usesSkills && (
@@ -677,6 +1191,30 @@ export default function NewInterviewPage() {
                   error={errors.skills}
                 />
               </Field>
+
+              {showResume &&
+                resumeSkillSuggestions.length > 0 &&
+                form.skills.length < MAX_SKILLS && (
+                  <div
+                    className="mt-3 flex flex-wrap items-center gap-1.5"
+                    data-testid="resume-skill-suggestions"
+                  >
+                    <span className="text-xs text-blue-500">
+                      From your resume
+                    </span>
+                    {resumeSkillSuggestions.slice(0, 8).map((s) => (
+                      <button
+                        type="button"
+                        key={s}
+                        onClick={() => addResumeSkill(s)}
+                        className="rounded-md border border-blue-200 px-2 py-0.5 text-xs text-blue-700 hover:bg-blue-50"
+                        data-testid={`resume-skill-${slug(s)}`}
+                      >
+                        + {s}
+                      </button>
+                    ))}
+                  </div>
+                )}
             </Panel>
           )}
 
@@ -713,8 +1251,8 @@ export default function NewInterviewPage() {
               <input
                 id="duration"
                 type="range"
-                min={1}
-                max={8}
+                min={MIN_DURATION}
+                max={MAX_DURATION}
                 step={1}
                 value={form.durationMinutes}
                 onChange={(e) =>
@@ -735,8 +1273,8 @@ export default function NewInterviewPage() {
               )}
 
               <p className="text-sm text-slate-500">
-                Select between 1 and 8 minutes. The interview cannot exceed
-                8 minutes.
+                Select between {MIN_DURATION} and {MAX_DURATION} minutes. The
+                interview cannot exceed {MAX_DURATION} minutes.
               </p>
             </div>
           </Panel>
@@ -798,7 +1336,12 @@ export default function NewInterviewPage() {
           </div>
         </div>
 
-        <Preview form={form} />
+        <Preview
+          form={form}
+          resume={resume}
+          resumeMode={resumeMode}
+          resumeFocus={resumeFocus}
+        />
       </form>
     </>
   );

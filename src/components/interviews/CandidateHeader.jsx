@@ -128,6 +128,19 @@ export function CandidateHeader({
     }
   };
 
+   const shareinterviewLink = async () => {
+    try {
+      const id = window.location.href.split("/").pop();
+      const shareUrl = `${window.location.origin}/interview/${id}`;
+      await navigator.clipboard.writeText(shareUrl);
+      toast.success("Interview link copied");
+    } catch {
+      toast.error("Unable to copy report link");
+    }
+  };
+
+
+
   const candidateName = isOrganization
     ? interview?.interviewcandidate?.name ||
       user?.name ||
@@ -316,6 +329,18 @@ console.log(interviewStatus,"interviewStatusss");
           <Share2 className="mr-1.5 h-3.5 w-3.5" />
           Share report
         </Button>)}
+
+  { !publicView && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={shareinterviewLink}
+            data-testid="share-report-button"
+          >
+          <Share2 className="mr-1.5 h-3.5 w-3.5" />
+          Share interviewLink
+        </Button>)}
+
 
         {canStartInterview && !publicView && (
           <Button

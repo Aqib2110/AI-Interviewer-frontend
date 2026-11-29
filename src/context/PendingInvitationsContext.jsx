@@ -36,17 +36,6 @@ export function PendingInvitationsProvider() {
   const hasInvitations = invitations.length > 0;
   
 
-
-const instance = useRef(Math.random().toString(36).slice(2));
-
-useEffect(() => {
-  console.log("Provider mounted:", instance.current);
-
-  return () => {
-    console.log("Provider unmounted:", instance.current);
-  };
-}, []);
-
   const value = useMemo(
     () => ({
       invitations,

@@ -40,7 +40,7 @@ function groupBySegment(messages) {
     );
 }
 
-export function VideoModal({ recording, interview, startAt = 0, messages }) {
+export function VideoModal({ recording, interview, startAt = 0, messages,duration,setduration }) {
   const playerRef = useRef(null);
 
   const groups = useMemo(() => groupBySegment(messages), [messages]);
@@ -70,6 +70,8 @@ console.log(interview.Message,"interviewplayer")
         messages={interview?.Message}
         large
         startAt={startAt}
+        duration={duration}
+        setduration={setduration}
       />
 
       {groups.length > 0 && (

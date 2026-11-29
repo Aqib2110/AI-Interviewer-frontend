@@ -167,7 +167,7 @@ export function InterviewRoom({
     setStream(mediaStream);
   }, []);
 
-  const saveExchange = async (question, answer, meta) => {
+  const saveExchange = useCallback(async (question, answer, meta) => {
     if (!question) return;
 
     try {
@@ -185,7 +185,7 @@ export function InterviewRoom({
     } catch (err) {
       console.error("[Interview] Failed to save exchange:", err);
     }
-  };
+  },[id,interviewId,organizationId,isPublic])
 
   const urlRequestRef = useRef(null);
 
@@ -345,7 +345,7 @@ export function InterviewRoom({
     }
   };
 
-  const flushRemainingRecording = async () => {
+  const flushRemainingRecording =useCallback( async () => {
     if (!recordingChunksRef.current.length) return;
 
     const finalBlob = new Blob(recordingChunksRef.current, {
@@ -357,7 +357,7 @@ export function InterviewRoom({
     if (finalBlob.size > 0) {
       await uploadRecordingPart(finalBlob);
     }
-  };
+  },[])
 
   const startRecording = async (recordingStream) => {
     if (
@@ -467,7 +467,7 @@ export function InterviewRoom({
     );
   };
 
-  const stopScreenRecording = async () => {
+  const stopScreenRecording = useCallback(async () => {
     if (recordingStopPromiseRef.current) {
       return recordingStopPromiseRef.current;
     }
@@ -588,7 +588,7 @@ export function InterviewRoom({
       recordingStopPromiseRef.current = null;
       throw err;
     }
-  };
+  },[flushRemainingRecording])
 
   useEffect(() => {
     if (stage !== "live") return;
@@ -816,8 +816,7 @@ export function InterviewRoom({
     setAnswering(false);
     setAiSpeaking(false);
     setStage("ended");
-  }, [stopAudioPipeline, stopRecordingAudioPipeline]);
-
+}, [saveExchange, stopScreenRecording, stopAudioPipeline, stopRecordingAudioPipeline]);
   const handlesessionResumptionUpdate = async (update, interviewId) => {
     await interviewsService.sessionResumptionUpdate(update, interviewId);
   };

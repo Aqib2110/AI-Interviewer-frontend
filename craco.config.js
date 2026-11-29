@@ -1,4 +1,3 @@
-
 const path = require("path");
 require("dotenv").config();
 
@@ -121,23 +120,15 @@ let webpackConfig = {
         ],
       };
 
-      // Exclude @google/genai from source-map-loader processing.
+      // Exclude packages with broken source maps from source-map-loader.
       webpackConfig.module.rules.forEach((rule) => {
-        if (rule.oneOf) {
-          rule.oneOf.forEach((oneOfRule) => {
-            if (oneOfRule.loader?.includes("source-map-loader")) {
-              const existingExclude = oneOfRule.exclude
-                ? Array.isArray(oneOfRule.exclude)
-                  ? oneOfRule.exclude
-                  : [oneOfRule.exclude]
-                : [];
+        if (rule.loader?.includes("source-map-loader")) {
+          const existingExclude = [].concat(rule.exclude || []);
 
-              oneOfRule.exclude = [
-                ...existingExclude,
-                /node_modules[\\/]@google[\\/]genai/,
-              ];
-            }
-          });
+          rule.exclude = [
+            ...existingExclude,
+            /node_modules[\\/](@google[\\/]genai|html2pdf\.js)[\\/]/,
+          ];
         }
       });
 

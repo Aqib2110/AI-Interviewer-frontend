@@ -76,6 +76,18 @@ export function ResumeModal({ open, onOpenChange, resume, candidate }) {
  console.log("Resume URL:", resume?.fileUrl);
 console.log("Resume object:", resume);
 console.log("Candidate:", candidate);
+
+
+ const skills = (() => {
+  try {
+    const value = resume?.skills;
+    const parsed = typeof value === "string" ? JSON.parse(value) : value;
+
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+})();
   console.log(resume,candidate,"resumcan....................................")
   return (
     <>
@@ -91,7 +103,15 @@ console.log("Candidate:", candidate);
               <DialogDescription className="break-all text-xs">{resume?.fileName}</DialogDescription>
             </DialogHeader>
             <p className="mb-2 mt-6 font-mono text-[10.5px] uppercase tracking-[0.14em] text-slate-500">Parsed skills</p>
-            <div className="flex flex-wrap gap-1.5">{resume?.skills?.map((s) => <Chip key={s}>{s}</Chip>)}</div>
+            <div className="flex flex-wrap gap-1.5"> {skills.length > 0 ? (
+  skills?.map((s, index) => (
+    <Chip key={index}>{s?.name ?? s}</Chip>
+  ))
+) : (
+  <p className="text-sm text-slate-500">
+    No skills were extracted from your resume. Please upload your resume again or update your skills manually.
+  </p>
+)}</div>
             <Button className="mt-7 w-full" onClick={() => downloadResume(resume)} data-testid="resume-modal-download-button"><Download className="mr-2 h-4 w-4" /> Download resume</Button>
           </aside> 
       </div>

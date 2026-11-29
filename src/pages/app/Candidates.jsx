@@ -57,7 +57,7 @@ function RowActions({ candidate }) {
         {candidate.interviewId && (
           <DropdownMenuItem
             onClick={() =>
-              navigate(`/app/interviews/${candidate.interviewId}`)
+              navigate(`/app/interviews/${candidate.slug}`)
             }
           >
             Open interview
@@ -90,9 +90,10 @@ export default function CandidatesPage() {
   const [q, setQ] = useState("");
   const [sortNewest, setSortNewest] = useState(true);
 
-  const candidates = data?.candidates ?? [];
-
+  const candidates = data?.candidates;
+  console.log(candidates,data,"candid")
   const rows = useMemo(() => {
+    if (!candidates) return [];
     const query = q.trim().toLowerCase();
 
     const filtered = candidates.filter((candidate) =>
@@ -271,16 +272,15 @@ export default function CandidatesPage() {
                   type="button"
                   className="flex min-w-0 flex-1 items-center gap-3 text-left"
                   onClick={() =>
-                    navigate(`/app/candidates/${candidate.id}`)
+                    navigate(`/app/candidates/${candidate?.id}`)
                   }
                 >
-                  <Avatar name={candidate.name} size="sm" />
+                  <Avatar name={candidate?.name} size="sm" />
 
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">
-                      {candidate.name}
+                      {candidate?.name}
                     </p>
-
                     <p className="truncate text-xs text-slate-500">
                       {candidate.email}
                     </p>

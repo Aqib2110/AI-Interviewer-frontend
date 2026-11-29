@@ -39,7 +39,7 @@ export function InterviewDetail({ id, onBack }) {
 
 
   console.log(data, "data");
-
+    const [duration, setduration] = useState(null);
   const [tab, setTab] = useState("overview");
   const [video, setVideo] = useState({ open: false, at: 0 });
   const [resumeOpen, setResumeOpen] = useState(false);
@@ -118,6 +118,8 @@ export function InterviewDetail({ id, onBack }) {
             recording={data?.candidate}
             interview={data?.candidate}
             messages={data?.candidate?.Message}
+            duration={duration}
+            setduration={setduration}
           />
           {resume && (
               <Panel
