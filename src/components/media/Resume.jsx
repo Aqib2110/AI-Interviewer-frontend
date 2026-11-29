@@ -80,15 +80,14 @@ console.log("Candidate:", candidate);
 
  const skills = (() => {
   try {
-    const value = resume?.skills;
+    const value = resume?.resume;
     const parsed = typeof value === "string" ? JSON.parse(value) : value;
-
-    return Array.isArray(parsed) ? parsed : [];
+    return parsed?.profile?.skills || [];
   } catch {
     return [];
   }
 })();
-  console.log(resume,candidate,"resumcan....................................")
+
   return (
     <>
     <Dialog open={open} onOpenChange={onOpenChange}>

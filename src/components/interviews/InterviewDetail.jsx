@@ -7,6 +7,7 @@ import { DetailSkeleton, ErrorState } from "@/components/common/States";
 import { VideoModal } from "@/components/media/VideoModal";
 import { ResumeDocument, ResumeModal } from "@/components/media/Resume";
 import { CandidateHeader } from "./CandidateHeader";
+import { downloadResume } from "./DetailTabs";
 import { Button } from "../ui/button";
 import { Eye,Download } from "lucide-react";
 import { Panel } from "../common/Layout";

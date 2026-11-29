@@ -1003,7 +1003,7 @@ export default function NewInterviewPage() {
       >
         <SuccessState
           title="Interview created"
-          description={`${created?.title} is ready. We've emailed the interview link to ${
+          description={`${form?.title} is ready. We've emailed the interview link to ${
             form.candidateEmail
           }.`}
         >

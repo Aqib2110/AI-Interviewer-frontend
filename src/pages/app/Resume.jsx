@@ -11,6 +11,7 @@ import { resumesService } from "@/services";
 import { useAsync } from "@/hooks/useAsync";
 import { useSession } from "@/context/SessionContext";
 import { formatDate } from "@/lib/format";
+import { parse } from "date-fns";
 
 export default function ResumePage() {
   const { user } = useSession();
@@ -19,17 +20,15 @@ export default function ResumePage() {
   const [open, setOpen] = useState(false);
   const [drag, setDrag] = useState(false);
   const input = useRef(null);
- const skills = (() => {
+  const skills = (() => {
   try {
-    const value = data?.resume[data?.resume?.length-1]?.skills;
+    const value = data?.resume[data?.resume?.length-1]?.resume;
     const parsed = typeof value === "string" ? JSON.parse(value) : value;
-
-    return Array.isArray(parsed) ? parsed : [];
+    return parsed?.profile?.skills || [];
   } catch {
     return [];
   }
 })();
-
 
   const upload = async (file) => {
     if (!file) return;
