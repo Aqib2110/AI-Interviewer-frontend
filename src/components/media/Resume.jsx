@@ -27,7 +27,7 @@ export function ResumeDocument({ resume, className }) {
       data-testid="resume-document"
     >
       <iframe
-       src={`https://pub-2e73a73f0b1849d1bd14461731a54ad5.r2.dev/${resume?.fileKey}`}
+       src={`${resume?.fileUrl}`}
         title="Resume PDF"
         className="h-[800px] w-full border-0"
       />
@@ -44,7 +44,7 @@ export const downloadResume = async (resume) => {
       return;
     }
 
-    const response = await fetch(`https://pub-2e73a73f0b1849d1bd14461731a54ad5.r2.dev/${resume?.fileKey}`);
+    const response = await fetch(`${resume?.fileUrl}`);
 
     if (!response.ok) {
       throw new Error("Failed to download resume.");

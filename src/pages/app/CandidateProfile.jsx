@@ -45,6 +45,7 @@ import { useSession } from "@/context/SessionContext";
 export default function CandidateProfilePage() {
   const { id } = useParams();
   const { can, role } = useSession();
+
   const {
     data,
     loading,
@@ -54,50 +55,30 @@ export default function CandidateProfilePage() {
     () => candidatesService.getProfile(id),
     [id]
   );
-
+  console.log("datasss",data?.candidate?.slug)
   const [resumeOpen, setResumeOpen] = useState(false);
 
   const profile = useMemo(() => {
-    // Backend returns { candidate: [interview, ...] }
-    const interviews = Array.isArray(data?.candidate)
-      ? data.candidate
-      : [];
-     console.log(interviews,"interviewsssssssss......")
-    if (!interviews.length) {
+    const interview = data?.candidate;
+
+    if (!interview) {
       return null;
     }
 
-    // The candidate profile is nested inside each interview.
-    const candidate =
-      interviews.find((iv) => iv.interviewcandidate)
-        ?.interviewcandidate ?? null;
+    const candidate = interview.interviewcandidate;
 
     if (!candidate) {
       return null;
     }
 
-    // Find the most recent interview with a report.
-    const reportInterview = [...interviews]
-      .filter((iv) => iv.Report)
-      .sort(
-        (a, b) =>
-          new Date(b.createdAt).getTime() -
-          new Date(a.createdAt).getTime()
-      )[0];
+    const report = interview.Report ?? null;
 
-    const report = reportInterview?.Report ?? null;
-
-    // Map backend interview fields to the fields used by the UI.
-    const interviewHistory = [...interviews].sort(
-      (a, b) =>
-        new Date(b.createdAt).getTime() -
-        new Date(a.createdAt).getTime()
-    );
+    const interviewHistory = [interview];
 
     return {
       candidate: {
         id: candidate.id,
-        name: candidate.name ?? candidate.fullName ?? "Unknown candidate",
+        name: candidate.name ?? candidate.fullName ?? "—",
         email: candidate.email ?? null,
         phone: candidate.phone ?? null,
         location: candidate.location ?? null,
@@ -113,24 +94,23 @@ export default function CandidateProfilePage() {
         createdAt: iv.createdAt,
         durationMin: iv.durationMinutes ?? null,
         status: iv.status,
-        slug:iv.slug,
+        slug: iv.slug,
         overallScore: iv.Report?.score ?? iv.score ?? null,
       })),
 
-      // No resume object is included in the sample response.
       resume: candidate.resume ?? null,
 
       latestReport: report
         ? {
-          interviewId: reportInterview.id,
-          role: reportInterview.role ?? report.role ?? "Interview",
-          score: report.score ?? reportInterview.score ?? 0,
-          recommendation: report.recommendation ?? "PENDING",
-          summary: report.summary ?? "",
-          skills: Array.isArray(report.skills)
-            ? report.skills
-            : [],
-        }
+            interviewId: interview.id,
+            role: interview.role ?? report.role ?? "Interview",
+            score: report.score ?? interview.score ?? 0,
+            recommendation: report.recommendation ?? "PENDING",
+            summary: report.summary ?? "",
+            skills: Array.isArray(report.skills)
+              ? report.skills
+              : [],
+          }
         : null,
     };
   }, [data]);
@@ -160,7 +140,12 @@ export default function CandidateProfilePage() {
       )}
 
       {profile && (() => {
-        const { candidate: c, interviews, resume, latestReport: r } = profile;
+        const {
+          candidate: c,
+          interviews,
+          resume,
+          latestReport: r,
+        } = profile;
 
         return (
           <div
@@ -236,8 +221,8 @@ export default function CandidateProfilePage() {
                   bodyClassName="p-2"
                 >
                   {interviews.length ? (
-                    interviews.map((iv) => {
-                      return <Link
+                    interviews.map((iv) => (
+                      <Link
                         key={iv.id}
                         to={`/app/interviews/${iv?.slug}`}
                         className="flex items-center gap-3 rounded-lg px-3 py-3 hover:bg-slate-50"
@@ -265,7 +250,7 @@ export default function CandidateProfilePage() {
 
                         <ArrowRight className="h-4 w-4 shrink-0 text-slate-300" />
                       </Link>
-      })
+                    ))
                   ) : (
                     <p className="p-4 text-sm text-slate-500">
                       No interviews found.
@@ -278,14 +263,14 @@ export default function CandidateProfilePage() {
                     title={`Latest evaluation · ${r.role}`}
                     actions={
                       <Link
-                        to={`/app/interviews/${r.interviewId}`}
+                        to={`/app/interviews/${data?.candidate?.slug}`}
                         className="text-xs font-medium text-blue-600 hover:underline"
                       >
                         Open report
                       </Link>
                     }
                   >
-                    <Summary text={r.summary} />
+                    <Summary text={data?.candidate?.slug} />
 
                     {r.skills.length > 0 && (
                       <div className="mt-6 grid gap-x-8 gap-y-4 md:grid-cols-2">
@@ -359,7 +344,6 @@ export default function CandidateProfilePage() {
             />
           </div>
         );
-
       })()}
     </>
   );
