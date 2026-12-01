@@ -100,13 +100,13 @@ export async function apiRequest(
   });
 
   const data = await response.json();
-
   if (
     response.status === 401 &&
-    data.message === "Token has expired" &&
+    data.message === "Token has expired." &&
     !_retry &&
     type !== "public"
   ) {
+    console.log("reach")
     const latestSession = JSON.parse(
       localStorage.getItem(KEY) || "null"
     );
@@ -117,7 +117,6 @@ export async function apiRequest(
       latestToken && latestToken !== token
         ? latestToken
         : await refreshAccessToken();
-
     return apiRequest(
       endpoint,
       {
