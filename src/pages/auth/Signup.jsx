@@ -81,9 +81,10 @@ export function SignupForm({ type }) {
     setPhase("done");
    }
    catch (error) {
-console.error("Signup error:", error);
-alert(error.message || "Signup failed");
-setPhase("error");
+  console.error("Signup error:", error);
+  setPhase("form");
+  alert(error.message || "Signup failed");
+  navigate("/signup");
 }
   };
 
