@@ -236,11 +236,15 @@ export function CandidateHeader({
               </div>
 
               {isOrganization && (
-                <p className="mt-3 text-xs text-slate-400">
-                  Interview ID: {interview?.id?.toUpperCase() || "—"}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="text-sm font-medium text-slate-600">
+                  Created by:
+                </span>
+                <p className="text-xs text-slate-400">
                   {interview?.createdBy &&
-                    ` · Created by ${interview.createdBy}`}
+                    `${interview?.user?.email || "—"}`}
                 </p>
+              </div>
               )}
             </div>
           </div>
