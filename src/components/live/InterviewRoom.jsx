@@ -444,6 +444,8 @@ export function InterviewRoom({
       recordingErrorRef.current =
         event.error || new Error("Recording failed.");
 
+
+        
       console.error("[Recording] Recorder error:", event);
       setError(
         `Recording stopped unexpectedly recorder.onerror: ${recordingErrorRef.current?.message || "recorder error"}`
