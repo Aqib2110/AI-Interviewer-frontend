@@ -56,7 +56,6 @@ export function VideoModal({ recording, interview, startAt = 0, messages,duratio
       seconds: message.askedAtMs / 1000,
     });
   };
-console.log(interview.Message,"interviewplayer")
   return (
     <div className="space-y-4">
       <InterviewPlayer

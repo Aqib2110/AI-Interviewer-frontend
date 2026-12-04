@@ -91,7 +91,6 @@ export default function CandidatesPage() {
   const [sortNewest, setSortNewest] = useState(true);
 
   const candidates = data?.candidates;
-  console.log(candidates,data,"candid")
   const rows = useMemo(() => {
     if (!candidates) return [];
     const query = q.trim().toLowerCase();

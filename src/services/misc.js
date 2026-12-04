@@ -1,8 +1,4 @@
-import { resumes, users, notifications, interviews, candidates } from "@/data";
-import { respond, reject } from "./client";
-import { scopeInterviews, withCandidate } from "./interviews";
 import { apiRequest, authenticatedRequest, tenantRequest } from "./api";
-import { method } from "lodash";
 
 export const resumesService = {
   getResumes(token) {

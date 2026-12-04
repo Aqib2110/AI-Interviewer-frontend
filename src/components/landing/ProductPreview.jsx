@@ -18,7 +18,7 @@ export function ProductPreview() {
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_40px_100px_-40px_rgba(15,23,42,0.35)]" data-testid="landing-product-preview">
       <div className="flex items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2.5">
         <span className="flex gap-1.5">{[0, 1, 2].map((i) => <span key={i} className="h-2.5 w-2.5 rounded-full bg-slate-300" />)}</span>
-        <span className="mx-auto flex h-6 w-full max-w-sm items-center gap-2 rounded-md border border-slate-200 bg-white px-2.5 text-[11px] text-slate-400"><Search className="h-3 w-3" />Search interviews, candidates, roles…<kbd className="ml-auto font-mono text-[10px]">⌘K</kbd></span>
+        <span className="mx-auto flex h-6 w-full max-w-sm items-center gap-2 rounded-md border border-slate-200 bg-white px-2.5 text-[11px] text-slate-400"><Search className="h-3 w-3" />Search interviews roles…<kbd className="ml-auto font-mono text-[10px]">⌘K</kbd></span>
       </div>
       <div className="grid min-h-[560px] grid-cols-[52px_1fr] md:grid-cols-[52px_250px_1fr]">
         <div className="flex flex-col items-center gap-2 border-r border-slate-200 py-4">

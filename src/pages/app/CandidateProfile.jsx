@@ -55,7 +55,6 @@ export default function CandidateProfilePage() {
     () => candidatesService.getProfile(id),
     [id]
   );
-  console.log("datasss",data?.candidate?.slug)
   const [resumeOpen, setResumeOpen] = useState(false);
 
   const profile = useMemo(() => {

@@ -55,7 +55,7 @@ const pendInterviews = data?.interviews?.filter(
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-5">
             <StatCard index={0} label="Total interviews" value={data?.stats?.total} hint="+4 vs last week" icon={MessagesSquare} testId="stat-total-interviews" />
 
-            <StatCard index={1} label="Completed" value={complInterviews} hint="Reports generatedssss" icon={CheckCircle2} testId="stat-completed" />
+            <StatCard index={1} label="Completed" value={complInterviews} hint="Reports generated" icon={CheckCircle2} testId="stat-completed" />
             <StatCard index={2} label="Pending" value={pendInterviews} hint="Invited or in progress" icon={Hourglass} testId="stat-pending" />
             <StatCard index={3} label="Avg. candidate score" value={data?.stats?.avgScore
   ? Number(data.stats.avgScore).toFixed(2)

@@ -74,7 +74,6 @@ export function SignupForm({ type }) {
     if (isOrg && !f.organizationName.trim()) err.organizationName = "Enter your organization's name.";
     setErrors(err);
 
-     console.log(f,"f");
     if (Object.keys(err).length) return;
     setPhase("provisioning");
     await (isOrg ? authService.signupOrganization(f) : authService.signupIndividual(f));

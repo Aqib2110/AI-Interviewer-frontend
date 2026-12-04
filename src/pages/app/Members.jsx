@@ -114,7 +114,6 @@ export default function MembersPage() {
   };
 
   const changeRole = async (member, role) => {
-    console.log(member,"member");
     if (member.role === role) return;
 
     try {
@@ -146,7 +145,6 @@ export default function MembersPage() {
 
   const remove = async () => {
     if (!removing) return;
-     console.log(removing,"removing");
     try {
       await membersService.remove(removing.userId);
 

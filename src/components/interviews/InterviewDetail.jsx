@@ -19,7 +19,6 @@ import {
   RecordingTab,
 } from "./DetailTabs";
 import { useSession } from "@/context/SessionContext";
-import { div } from "three/src/nodes/math/OperatorNode.js";
 
 export const TABS = [
   { key: "overview", label: "Overview", C: OverviewTab },
@@ -39,7 +38,6 @@ export function InterviewDetail({ id, onBack }) {
   );
 
 
-  console.log(data, "data");
     const [duration, setduration] = useState(null);
   const [tab, setTab] = useState("overview");
   const [video, setVideo] = useState({ open: false, at: 0 });
@@ -53,7 +51,6 @@ export function InterviewDetail({ id, onBack }) {
   const candidate = data?.candidate?.interviewcandidate;
   const openVideo = (at = 0) => {
     const urls = data?.candidate?.videoUrls;
-    console.log(data.candidate.videoUrls, "videosssss")
     const hasVideo = Array.isArray(urls) ? urls.length > 0 : Boolean(urls);
 
     if (!hasVideo) return;

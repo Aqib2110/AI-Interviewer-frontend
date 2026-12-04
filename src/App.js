@@ -22,7 +22,6 @@ import NewInterviewPage from "@/pages/app/NewInterview";
 import CandidatesPage from "@/pages/app/Candidates";
 import CandidateProfilePage from "@/pages/app/CandidateProfile";
 import ResumePage from "@/pages/app/Resume";
-import WorkspacesPage from "@/pages/app/Workspaces";
 import MembersPage from "@/pages/app/Members";
 import InvitationsPage, { InvitationAcceptPage, InvitationsListPage } from "@/pages/app/Invitations";
 import SettingsPage from "@/pages/app/Settings";

@@ -1,6 +1,6 @@
-import { reports } from "@/data";
 import { Avatar } from "@/components/common/Avatar";
 import { SkillBar } from "@/components/common/SkillBar";
+import {reports} from "@/data/reports";
 import { OverallScore, StrengthsWeaknesses, RecommendationCard } from "@/components/interviews/ReportBlocks";
 
 const r = reports.iv_1042;

@@ -30,7 +30,6 @@ export default function InterviewsPage() {
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   
    const { data, loading, error, reload } = useAsync(() => interviewsService.getPublicReport(shareToken), [shareToken]);
-     console.log(data,"data");
   const onBack = ()=>{navigate("/")}
   const Active = TABS.find((t) => t.key === tab)?.C ?? OverviewTab;
   

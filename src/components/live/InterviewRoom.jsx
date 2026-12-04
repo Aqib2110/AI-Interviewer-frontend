@@ -85,6 +85,7 @@ export function InterviewRoom({
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState("");
   const [stream, setStream] = useState(null);
+  const [aiStream, setAiStream] = useState(null);
 
   const [micOn, setMicOn] = useState(true);
   const [camOn, setCamOn] = useState(true);
@@ -100,6 +101,7 @@ export function InterviewRoom({
   const processorRef = useRef(null);
   const micSourceRef = useRef(null);
   const silentGainRef = useRef(null);
+  const aiAudioDestinationRef = useRef(null);
   const audioSourcesRef = useRef([]);
   const recordingSourcesRef = useRef([]);
   const nextPlayTimeRef = useRef(0);
@@ -171,6 +173,7 @@ export function InterviewRoom({
     if (!question) return;
 
     try {
+     
       await interviewsService.saveExchange({
         interviewId,
         slug: id,
@@ -182,14 +185,15 @@ export function InterviewRoom({
         organizationId,
         isPublic,
       });
+
     } catch (err) {
       console.error("[Interview] Failed to save exchange:", err);
     }
-  },[id,interviewId,organizationId,isPublic])
+  }, [id, interviewId, organizationId, isPublic])
 
   const urlRequestRef = useRef(null);
 
-  const fetchPresignedUrls = async () => {
+  const fetchPresignedUrls = useCallback(async () => {
     if (urlRequestRef.current) return urlRequestRef.current;
 
     const request = (async () => {
@@ -217,10 +221,6 @@ export function InterviewRoom({
         ? response.startPart
         : Math.min(...urls.map((u) => u.partNumber));
 
-      console.log("Presigned URLs received:", {
-        serverStartPart: startPart,
-        actualParts: urls.map((u) => u.partNumber),
-      });
 
       return { startPart };
     })();
@@ -234,9 +234,9 @@ export function InterviewRoom({
         urlRequestRef.current = null;
       }
     }
-  };
+  }, [interviewId]);
 
-  const ensurePresignedUrls = async (partNumber) => {
+  const ensurePresignedUrls = useCallback(async (partNumber) => {
     if (presignedUrlsRef.current.has(partNumber)) return;
 
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -247,9 +247,9 @@ export function InterviewRoom({
     throw new Error(
       `No presigned URL available for part ${partNumber}.`
     );
-  };
+  }, [fetchPresignedUrls]);
 
-  const replenishUrlsIfNeeded = () => {
+  const replenishUrlsIfNeeded = useCallback(() => {
     const next = nextPartNumberRef.current;
 
     const remaining = [...presignedUrlsRef.current.keys()].filter(
@@ -262,9 +262,9 @@ export function InterviewRoom({
       recordingErrorRef.current = err;
       console.error("[Recording] URL refresh failed:", err);
     });
-  };
+  }, [fetchPresignedUrls]);
 
-  const uploadRecordingPart = (blob) => {
+  const uploadRecordingPart = useCallback((blob) => {
     const uploadTask = uploadQueueRef.current.then(async () => {
       if (!blob?.size) return;
 
@@ -314,7 +314,7 @@ export function InterviewRoom({
     uploadQueueRef.current = uploadTask.catch(() => { });
 
     return uploadTask;
-  };
+  }, [ensurePresignedUrls, replenishUrlsIfNeeded]);
 
   const recordingBlobType = () =>
     recorderRef.current?.mimeType || "video/webm";
@@ -345,7 +345,7 @@ export function InterviewRoom({
     }
   };
 
-  const flushRemainingRecording =useCallback( async () => {
+  const flushRemainingRecording = useCallback(async () => {
     if (!recordingChunksRef.current.length) return;
 
     const finalBlob = new Blob(recordingChunksRef.current, {
@@ -357,7 +357,7 @@ export function InterviewRoom({
     if (finalBlob.size > 0) {
       await uploadRecordingPart(finalBlob);
     }
-  },[])
+  }, [uploadRecordingPart])
 
   const startRecording = async (recordingStream) => {
     if (
@@ -432,12 +432,12 @@ export function InterviewRoom({
         .catch((err) => {
           recordingErrorRef.current = err;
           console.error("[Recording] Blob processing failed:", err);
-          setError(`Recording stopped unexpectedly: ${err?.message || err}`);
+          setError(`Recording stopped unexpectedly catch error: ${err?.message || err}`);
         });
     };
 
     recorder.onstop = () => {
-      console.log("[Recording] MediaRecorder stopped.");
+      console.log("[Recording] Recorder stopped.");
     };
 
     recorder.onerror = (event) => {
@@ -446,7 +446,7 @@ export function InterviewRoom({
 
       console.error("[Recording] Recorder error:", event);
       setError(
-        `Recording stopped unexpectedly: ${recordingErrorRef.current?.message || "recorder error"}`
+        `Recording stopped unexpectedly recorder.onerror: ${recordingErrorRef.current?.message || "recorder error"}`
       );
     };
 
@@ -577,7 +577,6 @@ export function InterviewRoom({
 
       recordingStreamRef.current = null;
 
-      console.log("[Recording] Upload completed:", response);
     })();
 
     recordingStopPromiseRef.current = stopPromise;
@@ -588,7 +587,7 @@ export function InterviewRoom({
       recordingStopPromiseRef.current = null;
       throw err;
     }
-  },[flushRemainingRecording])
+  }, [flushRemainingRecording])
 
   useEffect(() => {
     if (stage !== "live") return;
@@ -725,7 +724,9 @@ export function InterviewRoom({
     processorRef.current = null;
     micSourceRef.current = null;
     silentGainRef.current = null;
+    aiAudioDestinationRef.current = null;
     audioContextRef.current = null;
+    setAiStream(null);
   }, []);
 
   const stopRecordingAudioPipeline = useCallback(async () => {
@@ -816,7 +817,7 @@ export function InterviewRoom({
     setAnswering(false);
     setAiSpeaking(false);
     setStage("ended");
-}, [saveExchange, stopScreenRecording, stopAudioPipeline, stopRecordingAudioPipeline]);
+  }, [saveExchange, stopScreenRecording, stopAudioPipeline, stopRecordingAudioPipeline]);
   const handlesessionResumptionUpdate = async (update, interviewId) => {
     await interviewsService.sessionResumptionUpdate(update, interviewId);
   };
@@ -895,532 +896,570 @@ export function InterviewRoom({
     };
   }, []);
 
-  const startInterview = async (
-    mediaStream,
-    sharedScreenStream = null,
-    options = {}
-  ) => {
-    setStarting(true);
-    setError("");
-    setAnswering(false);
-    setAiSpeaking(false);
-    setCaption("");
-    captionBufferRef.current = "";
-    captionTurnDoneRef.current = false;
-    pendingQuestionRef.current = "";
-    pendingMetaRef.current = null;
-    questionMetaRef.current = null;
-    questionRef.current = "";
-    answerRef.current = "";
-    setElapsed(0);
+ 
+const startInterview = async (
+  mediaStream,
+  sharedScreenStream = null,
+  options = {}
+) => {
+  setStarting(true);
+  setError("");
+  setAnswering(false);
+  setAiSpeaking(false);
+  setCaption("");
+  captionBufferRef.current = "";
+  captionTurnDoneRef.current = false;
+  pendingQuestionRef.current = "";
+  pendingMetaRef.current = null;
+  questionMetaRef.current = null;
+  questionRef.current = "";
+  answerRef.current = "";
+  setElapsed(0);
 
-    endingRef.current = false;
-    candidateSpeakingRef.current = false;
-    silenceFramesRef.current = 0;
-    startedAtRef.current = null;
+  endingRef.current = false;
+  candidateSpeakingRef.current = false;
+  silenceFramesRef.current = 0;
+  startedAtRef.current = null;
 
-    let session = null;
+  let session = null;
 
-    try {
-      if (!MODEL) {
-        throw new Error(
-          "Gemini Live model is not configured. Set REACT_APP_GEMINI_LIVE_MODEL."
-        );
+  try {
+    if (!MODEL) {
+      throw new Error(
+        "Gemini Live model is not configured. Set REACT_APP_GEMINI_LIVE_MODEL."
+      );
+    }
+
+    if (
+      !mediaStream ||
+      !mediaStream
+        .getAudioTracks()
+        .some((track) => track.readyState === "live")
+    ) {
+      throw new Error("An active microphone is required.");
+    }
+
+    if (
+      !mediaStream
+        .getVideoTracks()
+        .some((track) => track.readyState === "live")
+    ) {
+      throw new Error("An active camera is required.");
+    }
+
+    const screenVideoLive =
+      !!sharedScreenStream &&
+      sharedScreenStream
+        .getVideoTracks()
+        .some((track) => track.readyState === "live");
+
+    const useScreen = screenVideoLive;
+
+    recordingModeRef.current = useScreen
+      ? "screen_and_camera"
+      : "camera_only";
+
+    attachStream(mediaStream);
+
+    screenStreamRef.current = useScreen
+      ? sharedScreenStream
+      : null;
+
+    let audioContext = audioContextRef.current;
+
+    if (!audioContext || audioContext.state === "closed") {
+      try {
+        audioContext = new AudioContext({ sampleRate: 24000 });
+      } catch {
+        const Ctx =
+          window.AudioContext || window.webkitAudioContext;
+        audioContext = new Ctx();
       }
 
-      if (
-        !mediaStream ||
-        !mediaStream
-          .getAudioTracks()
-          .some((track) => track.readyState === "live")
-      ) {
-        throw new Error("An active microphone is required.");
-      }
+      audioContextRef.current = audioContext;
+    }
 
-      if (
-        !mediaStream
-          .getVideoTracks()
-          .some((track) => track.readyState === "live")
-      ) {
-        throw new Error("An active camera is required.");
-      }
+    if (audioContext.state === "suspended") {
+      await audioContext.resume().catch(() => {});
+    }
 
-      const screenVideoLive =
-        !!sharedScreenStream &&
-        sharedScreenStream
-          .getVideoTracks()
-          .some((track) => track.readyState === "live");
+    if (
+      !aiAudioDestinationRef.current ||
+      aiAudioDestinationRef.current.context !== audioContext
+    ) {
+      aiAudioDestinationRef.current =
+        audioContext.createMediaStreamDestination();
+    }
 
-      const useScreen = screenVideoLive;
+    setAiStream(aiAudioDestinationRef.current.stream);
 
-      recordingModeRef.current = useScreen
-        ? "screen_and_camera"
-        : "camera_only";
+    const RecCtx =
+      window.AudioContext || window.webkitAudioContext;
 
-      attachStream(mediaStream);
+    const recordingAudioContext = new RecCtx();
 
-      screenStreamRef.current = useScreen ? sharedScreenStream : null;
+    await recordingAudioContext.resume().catch(() => {});
 
-      let audioContext = audioContextRef.current;
+    const recordingDestination =
+      recordingAudioContext.createMediaStreamDestination();
 
-      if (!audioContext || audioContext.state === "closed") {
-        try {
-          audioContext = new AudioContext({ sampleRate: 24000 });
-        } catch {
-          const Ctx = window.AudioContext || window.webkitAudioContext;
-          audioContext = new Ctx();
-        }
+    const recordingMicSource =
+      recordingAudioContext.createMediaStreamSource(
+        new MediaStream(mediaStream.getAudioTracks())
+      );
 
-        audioContextRef.current = audioContext;
-      }
+    recordingMicSource.connect(recordingDestination);
 
-      if (audioContext.state === "suspended") {
-        await audioContext.resume().catch(() => { });
-      }
+    recordingAudioContextRef.current = recordingAudioContext;
+    recordingDestinationRef.current = recordingDestination;
+    recordingMicSourceRef.current = recordingMicSource;
 
-      const RecCtx = window.AudioContext || window.webkitAudioContext;
-      const recordingAudioContext = new RecCtx();
-
-      await recordingAudioContext.resume().catch(() => { });
-
-      const recordingDestination =
-        recordingAudioContext.createMediaStreamDestination();
-
-      const recordingMicSource =
-        recordingAudioContext.createMediaStreamSource(
-          new MediaStream(mediaStream.getAudioTracks())
-        );
-
-      recordingMicSource.connect(recordingDestination);
-
-      recordingAudioContextRef.current = recordingAudioContext;
-      recordingDestinationRef.current = recordingDestination;
-      recordingMicSourceRef.current = recordingMicSource;
-
-      const recordingVideoTracks = useScreen
-        ? sharedScreenStream.getVideoTracks()
-        : mediaStream
+    const recordingVideoTracks = useScreen
+      ? sharedScreenStream.getVideoTracks()
+      : mediaStream
           .getVideoTracks()
           .filter((track) => track.readyState === "live")
           .slice(0, 1);
 
-      const combinedRecordingStream = new MediaStream([
-        ...recordingVideoTracks,
-        ...recordingDestination.stream.getAudioTracks(),
-      ]);
+    const combinedRecordingStream = new MediaStream([
+      ...recordingVideoTracks,
+      ...recordingDestination.stream.getAudioTracks(),
+    ]);
 
-      recordingStreamRef.current = combinedRecordingStream;
+    recordingStreamRef.current = combinedRecordingStream;
 
-      const result = await interviewsService.getLiveSession(id, isPublic, {
+    const result = await interviewsService.getLiveSession(
+      id,
+      isPublic,
+      {
         recordingMode: recordingModeRef.current,
         mimeType: pickRecordingMimeType() || null,
         deviceType: detectDeviceType(),
-      });
-      const token = result?.token ?? result?.data?.token;
-
-      const serverElapsed = Number(
-        result?.elapsedSeconds ?? result?.data?.elapsedSeconds ?? 0
-      );
-      const initialElapsed =
-        Number.isFinite(serverElapsed) && serverElapsed > 0
-          ? Math.floor(serverElapsed)
-          : 0;
-      interviewDurationRef.current = result?.interview_duration * 60 || null;
-      const interviewStartedAt = Date.now() - initialElapsed * 1000;
-      const sessionResumptionHandle =
-        result?.sessionResumptionHandle ??
-        result?.data?.sessionResumptionHandle;
-      segmentRef.current = result?.segmentId ?? result?.data?.segmentId;
-
-      if (!token || typeof token !== "string") {
-        throw new Error("Failed to get Gemini Live session token.");
       }
+    );
 
-      await startRecording(combinedRecordingStream);
+    const token = result?.token ?? result?.data?.token;
 
-      if (endingRef.current) return;
+    const serverElapsed = Number(
+      result?.elapsedSeconds ?? result?.data?.elapsedSeconds ?? 0
+    );
 
-      if (audioContext.state === "suspended") {
-        await audioContext.resume().catch(() => { });
-      }
+    const initialElapsed =
+      Number.isFinite(serverElapsed) && serverElapsed > 0
+        ? Math.floor(serverElapsed)
+        : 0;
 
-      const ai = new GoogleGenAI({
-        apiKey: token,
-        httpOptions: {
-          apiVersion: "v1alpha",
+    interviewDurationRef.current =
+      result?.interview_duration * 60 || null;
+
+    const interviewStartedAt =
+      Date.now() - initialElapsed * 1000;
+
+    const sessionResumptionHandle =
+      result?.sessionResumptionHandle ??
+      result?.data?.sessionResumptionHandle;
+
+    segmentRef.current =
+      result?.segmentId ?? result?.data?.segmentId;
+
+    if (!token || typeof token !== "string") {
+      throw new Error("Failed to get Gemini Live session token.");
+    }
+
+    await startRecording(combinedRecordingStream);
+
+    if (endingRef.current) return;
+
+    if (audioContext.state === "suspended") {
+      await audioContext.resume().catch(() => {});
+    }
+
+    const ai = new GoogleGenAI({
+      apiKey: token,
+      httpOptions: {
+        apiVersion: "v1alpha",
+      },
+    });
+
+    const config = {
+      sessionResumption: sessionResumptionHandle
+        ? { handle: sessionResumptionHandle }
+        : {},
+    };
+
+    session = await ai.live.connect({
+      model: MODEL,
+      config,
+      callbacks: {
+        onopen: () => {
+          if (endingRef.current) return;
+
+
+          startedAtRef.current = interviewStartedAt;
+          setElapsed(initialElapsed);
+          setStage("live");
+          setStarting(false);
         },
-      });
 
-      const config = {
-        ...(sessionResumptionHandle
-          ? {
-            sessionResumption: {
-              handle: sessionResumptionHandle,
-            },
+        onmessage: async (message) => {
+          if (endingRef.current) return;
+
+          if (message.sessionResumptionUpdate) {
+            const update = message.sessionResumptionUpdate;
+            handlesessionResumptionUpdate(update, interviewId);
           }
-          : {}),
-      };
 
-      session = await ai.live.connect({
-        model: MODEL,
-        config,
-        callbacks: {
-          onopen: () => {
+          const content = message.serverContent;
+
+          if (!content) return;
+
+          const inputText = content.inputTranscription?.text;
+
+          if (inputText) {
+            answerRef.current += inputText;
+          }
+
+          const outputText = content.outputTranscription?.text;
+
+          if (outputText) {
+            if (!questionMetaRef.current) {
+              const now = Date.now();
+
+              questionMetaRef.current = {
+                askedAt: new Date(now).toISOString(),
+                askedAtMs: Math.max(
+                  0,
+                  now - recordingStartedAtRef.current
+                ),
+                segmentId: segmentRef.current || null,
+              };
+            }
+
+            if (captionTurnDoneRef.current) {
+              captionBufferRef.current = "";
+              captionTurnDoneRef.current = false;
+            }
+
+            captionBufferRef.current += outputText;
+            setCaption(captionBufferRef.current);
+            questionRef.current += outputText;
+          }
+
+          if (content.interrupted) {
+            captionTurnDoneRef.current = true;
+            stopQueuedAudio();
+          }
+
+          const parts = content.modelTurn?.parts ?? [];
+
+          for (const part of parts) {
             if (endingRef.current) return;
 
-            console.log("[Gemini Live] Connected");
+            const inlineData = part.inlineData;
 
-            startedAtRef.current = interviewStartedAt;
-            setElapsed(initialElapsed);
-            setStage("live");
-            setStarting(false);
-          },
+            if (!inlineData?.data) continue;
 
-          onmessage: async (message) => {
-            if (endingRef.current) return;
+            const mimeType = inlineData.mimeType ?? "";
 
-            if (message.sessionResumptionUpdate) {
-              const update = message.sessionResumptionUpdate;
-              handlesessionResumptionUpdate(update, interviewId);
-            }
+            if (!mimeType.startsWith("audio/")) continue;
 
-            const content = message.serverContent;
+            try {
+              const context = audioContextRef.current;
 
-            if (!content) return;
-
-            const inputText = content.inputTranscription?.text;
-
-            if (inputText) {
-              answerRef.current += inputText;
-            }
-
-            const outputText = content.outputTranscription?.text;
-
-            if (outputText) {
-              if (!questionMetaRef.current) {
-                const now = Date.now();
-
-                questionMetaRef.current = {
-                  askedAt: new Date(now).toISOString(),
-                  askedAtMs: Math.max(0, now - recordingStartedAtRef.current),
-                  segmentId: segmentRef.current || null,
-                };
+              if (!context || context.state === "closed") {
+                continue;
               }
 
-              if (captionTurnDoneRef.current) {
-                captionBufferRef.current = "";
-                captionTurnDoneRef.current = false;
+              if (context.state === "suspended") {
+                await context.resume();
               }
 
-              captionBufferRef.current += outputText;
-              setCaption(captionBufferRef.current);
-              questionRef.current += outputText;
-            }
+              const binary = atob(inlineData.data);
+              const bytes = new Uint8Array(binary.length);
 
-            if (content.interrupted) {
-              captionTurnDoneRef.current = true;
-              stopQueuedAudio();
-            }
+              for (let i = 0; i < binary.length; i++) {
+                bytes[i] = binary.charCodeAt(i);
+              }
 
-            const parts = content.modelTurn?.parts ?? [];
+              const rateMatch = mimeType.match(/rate=(\d+)/i);
 
-            for (const part of parts) {
-              if (endingRef.current) return;
+              const sampleRate = rateMatch
+                ? Number(rateMatch[1])
+                : 24000;
 
-              const inlineData = part.inlineData;
+              if (
+                !Number.isFinite(sampleRate) ||
+                sampleRate <= 0 ||
+                bytes.byteLength === 0 ||
+                bytes.byteLength % 2 !== 0
+              ) {
+                continue;
+              }
 
-              if (!inlineData?.data) continue;
+              const alignedBuffer = bytes.buffer.slice(
+                bytes.byteOffset,
+                bytes.byteOffset + bytes.byteLength
+              );
 
-              const mimeType = inlineData.mimeType ?? "";
+              const samples = new Int16Array(alignedBuffer);
 
-              if (!mimeType.startsWith("audio/")) continue;
+              const audioBuffer = context.createBuffer(
+                1,
+                samples.length,
+                sampleRate
+              );
 
-              try {
-                const context = audioContextRef.current;
+              const channel = audioBuffer.getChannelData(0);
 
-                if (!context || context.state === "closed") {
-                  continue;
-                }
+              for (let i = 0; i < samples.length; i++) {
+                channel[i] = samples[i] / 32768;
+              }
 
-                if (context.state === "suspended") {
-                  await context.resume();
-                }
+              const source = context.createBufferSource();
 
-                const binary = atob(inlineData.data);
-                const bytes = new Uint8Array(binary.length);
+              source.buffer = audioBuffer;
 
-                for (let i = 0; i < binary.length; i++) {
-                  bytes[i] = binary.charCodeAt(i);
-                }
+              // source.connect(context.destination);
 
-                const rateMatch = mimeType.match(/rate=(\d+)/i);
+              if (aiAudioDestinationRef.current) {
+                source.connect(aiAudioDestinationRef.current);
+              }
 
-                const sampleRate = rateMatch
-                  ? Number(rateMatch[1])
-                  : 24000;
+              const now = context.currentTime;
 
-                if (
-                  !Number.isFinite(sampleRate) ||
-                  sampleRate <= 0 ||
-                  bytes.byteLength === 0 ||
-                  bytes.byteLength % 2 !== 0
-                ) {
-                  continue;
-                }
+              if (nextPlayTimeRef.current < now) {
+                nextPlayTimeRef.current = now;
+              }
 
-                const alignedBuffer = bytes.buffer.slice(
-                  bytes.byteOffset,
-                  bytes.byteOffset + bytes.byteLength
-                );
+              const startTime = nextPlayTimeRef.current;
 
-                const samples = new Int16Array(alignedBuffer);
+              source.start(startTime);
 
-                const audioBuffer = context.createBuffer(
-                  1,
-                  samples.length,
-                  sampleRate
-                );
+              nextPlayTimeRef.current += audioBuffer.duration;
 
-                const channel = audioBuffer.getChannelData(0);
+              audioSourcesRef.current.push(source);
 
-                for (let i = 0; i < samples.length; i++) {
-                  channel[i] = samples[i] / 32768;
-                }
+              const recordingContext =
+                recordingAudioContextRef.current;
 
-                const source = context.createBufferSource();
+              const recDestination =
+                recordingDestinationRef.current;
 
-                source.buffer = audioBuffer;
-                source.connect(context.destination);
-
-                const now = context.currentTime;
-
-                if (nextPlayTimeRef.current < now) {
-                  nextPlayTimeRef.current = now;
-                }
-
-                const startTime = nextPlayTimeRef.current;
-
-                source.start(startTime);
-
-                nextPlayTimeRef.current += audioBuffer.duration;
-
-                audioSourcesRef.current.push(source);
-
-                const recordingContext = recordingAudioContextRef.current;
-                const recDestination = recordingDestinationRef.current;
-
-                if (
-                  recordingContext &&
-                  recordingContext.state !== "closed" &&
-                  recDestination
-                ) {
-                  const recordingBuffer = recordingContext.createBuffer(
+              if (
+                recordingContext &&
+                recordingContext.state !== "closed" &&
+                recDestination
+              ) {
+                const recordingBuffer =
+                  recordingContext.createBuffer(
                     1,
                     samples.length,
                     sampleRate
                   );
 
-                  recordingBuffer.getChannelData(0).set(channel);
+                recordingBuffer.getChannelData(0).set(channel);
 
-                  const recordingSource =
-                    recordingContext.createBufferSource();
+                const recordingSource =
+                  recordingContext.createBufferSource();
 
-                  recordingSource.buffer = recordingBuffer;
-                  recordingSource.connect(recDestination);
+                recordingSource.buffer = recordingBuffer;
+                recordingSource.connect(recDestination);
 
-                  const recordingStartTime = Math.max(
-                    recordingContext.currentTime,
-                    recordingContext.currentTime +
+                const recordingStartTime = Math.max(
+                  recordingContext.currentTime,
+                  recordingContext.currentTime +
                     (startTime - context.currentTime)
-                  );
+                );
 
-                  recordingSource.start(recordingStartTime);
+                recordingSource.start(recordingStartTime);
 
-                  recordingSourcesRef.current.push(recordingSource);
+                recordingSourcesRef.current.push(recordingSource);
 
-                  recordingSource.onended = () => {
-                    recordingSourcesRef.current =
-                      recordingSourcesRef.current.filter(
-                        (item) => item !== recordingSource
-                      );
-
-                    try {
-                      recordingSource.disconnect();
-                    } catch { }
-                  };
-                }
-
-                setAiSpeaking(true);
-
-                source.onended = () => {
-                  audioSourcesRef.current =
-                    audioSourcesRef.current.filter(
-                      (item) => item !== source
+                recordingSource.onended = () => {
+                  recordingSourcesRef.current =
+                    recordingSourcesRef.current.filter(
+                      (item) => item !== recordingSource
                     );
 
                   try {
-                    source.disconnect();
-                  } catch { }
-
-                  const currentContext = audioContextRef.current;
-
-                  if (
-                    audioSourcesRef.current.length === 0 &&
-                    currentContext &&
-                    currentContext.state !== "closed" &&
-                    nextPlayTimeRef.current <=
-                    currentContext.currentTime + 0.05
-                  ) {
-                    setAiSpeaking(false);
-                  }
+                    recordingSource.disconnect();
+                  } catch {}
                 };
-              } catch (audioError) {
-                console.error(
-                  "[Gemini Live] Audio playback failed:",
-                  audioError
+              }
+
+              setAiSpeaking(true);
+
+              source.onended = () => {
+                audioSourcesRef.current =
+                  audioSourcesRef.current.filter(
+                    (item) => item !== source
+                  );
+
+                try {
+                  source.disconnect();
+                } catch {}
+
+                const currentContext = audioContextRef.current;
+
+                if (
+                  audioSourcesRef.current.length === 0 &&
+                  currentContext &&
+                  currentContext.state !== "closed" &&
+                  nextPlayTimeRef.current <=
+                    currentContext.currentTime + 0.05
+                ) {
+                  setAiSpeaking(false);
+                }
+              };
+            } catch (audioError) {
+              console.error(
+                "[Gemini Live] Audio playback failed:",
+                audioError
+              );
+            }
+          }
+
+
+          if (content.turnComplete) {
+            captionTurnDoneRef.current = true;
+
+            const completedQuestion = questionRef.current.trim();
+            const answer = answerRef.current.trim();
+
+            questionRef.current = "";
+            answerRef.current = "";
+
+            if (completedQuestion) {
+              const previousQuestion = pendingQuestionRef.current;
+              const previousMeta = pendingMetaRef.current;
+
+              pendingQuestionRef.current = completedQuestion;
+              pendingMetaRef.current = questionMetaRef.current;
+              questionMetaRef.current = null;
+
+              if (previousQuestion) {
+                await saveExchange(
+                  previousQuestion,
+                  answer,
+                  previousMeta
                 );
               }
             }
-
-            if (content.turnComplete) {
-              captionTurnDoneRef.current = true;
-
-              const completedQuestion = questionRef.current.trim();
-              const answer = answerRef.current.trim();
-
-              questionRef.current = "";
-              answerRef.current = "";
-
-              if (completedQuestion) {
-                const previousQuestion = pendingQuestionRef.current;
-                const previousMeta = pendingMetaRef.current;
-
-                pendingQuestionRef.current = completedQuestion;
-                pendingMetaRef.current = questionMetaRef.current;
-                questionMetaRef.current = null;
-
-                if (previousQuestion) {
-                  await saveExchange(previousQuestion, answer, previousMeta);
-                }
-              }
-            }
-          },
-
-          onerror: (event) => {
-            console.error("[Gemini Live] Connection error:", event);
-
-            if (!endingRef.current) {
-              setError("The live interview encountered an error.");
-            }
-          },
-
-          onclose: (event) => {
-            console.warn("[Gemini Live] Connection closed:", {
-              code: event?.code,
-              reason: event?.reason,
-              wasClean: event?.wasClean,
-            });
-
-            stopQueuedAudio();
-
-            candidateSpeakingRef.current = false;
-            silenceFramesRef.current = 0;
-
-            setAnswering(false);
-            setAiSpeaking(false);
-
-            if (!endingRef.current) {
-              setError("The Gemini Live connection was closed.");
-
-              endInterview();
-            }
-          },
+          }
         },
-      });
 
-      if (endingRef.current) {
-        session.close();
-        return;
-      }
+        onerror: (event) => {
+          console.error("[Gemini Live] Connection error:", event);
 
-      sessionRef.current = session;
+          if (!endingRef.current) {
+            setError("The live interview encountered an error.");
+          }
+        },
 
-      await startMicrophoneStreaming(mediaStream, audioContext, session);
+        onclose: (event) => {
+          console.warn("[Gemini Live] Connection closed:", {
+            code: event?.code,
+            reason: event?.reason,
+            wasClean: event?.wasClean,
+          });
 
-      if (endingRef.current) return;
+          stopQueuedAudio();
 
-      session.sendClientContent({
-        turns: [
-          {
-            role: "user",
-            parts: [
-              {
-                text: "I am ready. Begin the interview now.",
-              },
-            ],
-          },
-        ],
-        turnComplete: true,
-      });
+          candidateSpeakingRef.current = false;
+          silenceFramesRef.current = 0;
 
-      console.log("[Gemini Live] Initial prompt sent", {
-        recordingMode: recordingModeRef.current,
-        requestedMode: options?.recordingMode,
-      });
-    } catch (err) {
-      console.error("[Interview] Failed to start:", err);
+          setAnswering(false);
+          setAiSpeaking(false);
 
-      endingRef.current = true;
+          if (!endingRef.current) {
+            setError("The Gemini Live connection was closed.");
+          }
 
-      try {
-        session?.close();
-      } catch { }
+          endInterview();
+        },
+      },
+    });
 
-      if (sessionRef.current === session) {
-        sessionRef.current = null;
-      }
-
-      try {
-        if (recordingStartedRef.current || uploadIdRef.current) {
-          await stopScreenRecording();
-        }
-      } catch (recordingError) {
-        console.error(
-          "[Recording] Finalization after startup failure failed:",
-          recordingError
-        );
-      }
-
-      await stopAudioPipeline();
-      await stopRecordingAudioPipeline();
-
-      mediaStream?.getTracks().forEach((track) => {
-        track.stop();
-      });
-
-      sharedScreenStream?.getTracks().forEach((track) => {
-        track.stop();
-      });
-
-      streamRef.current = null;
-      screenStreamRef.current = null;
-      startedAtRef.current = null;
-
-      setStream(null);
-      setAnswering(false);
-      setAiSpeaking(false);
-
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to start the interview."
-      );
-
-      setStage("ready");
-    } finally {
-      setStarting(false);
+    if (endingRef.current) {
+      session.close();
+      return;
     }
-  };
+
+    sessionRef.current = session;
+
+    await startMicrophoneStreaming(mediaStream, audioContext, session);
+
+    if (endingRef.current) return;
+
+    session.sendClientContent({
+      turns: [
+        {
+          role: "user",
+          parts: [
+            {
+              text: "I am ready. Begin the interview now.",
+            },
+          ],
+        },
+      ],
+      turnComplete: true,
+    });
+
+  } catch (err) {
+    console.error("[Interview] Failed to start:", err);
+
+    endingRef.current = true;
+
+    try {
+      session?.close();
+    } catch {}
+
+    if (sessionRef.current === session) {
+      sessionRef.current = null;
+    }
+
+    try {
+      if (recordingStartedRef.current || uploadIdRef.current) {
+        await stopScreenRecording();
+      }
+    } catch (recordingError) {
+      console.error(
+        "[Recording] Finalization after startup failure failed:",
+        recordingError
+      );
+    }
+
+    await stopAudioPipeline();
+    await stopRecordingAudioPipeline();
+
+    mediaStream?.getTracks().forEach((track) => {
+      track.stop();
+    });
+
+    sharedScreenStream?.getTracks().forEach((track) => {
+      track.stop();
+    });
+
+    streamRef.current = null;
+    screenStreamRef.current = null;
+    startedAtRef.current = null;
+
+    setStream(null);
+    setAnswering(false);
+    setAiSpeaking(false);
+
+    setError(
+      err instanceof Error
+        ? err.message
+        : "Failed to start the interview."
+    );
+
+    setStage("ready");
+  } finally {
+    setStarting(false);
+  }
+};
+
 
   async function startMicrophoneStreaming(
     mediaStream,
@@ -1668,7 +1707,7 @@ export function InterviewRoom({
           speaking={aiSpeaking}
           caption={captionsOn ? caption : null}
           avatarSize={220}
-          stream={null}
+          stream={aiStream}
           className="h-full min-h-0"
         />
 

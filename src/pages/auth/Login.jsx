@@ -58,11 +58,9 @@ export default function LoginPage() {
     try {
       const data = await authService.login(form);
       signIn(data);
-      console.log(data,"data")
       toast.success(`Welcome back, ${data?.user?.name?.split(" ")[0]}`);
       navigate("/app");
     } catch (x) {
-      console.log(x,"error");
       setError(x.message);
     } finally {
       setBusy(false);

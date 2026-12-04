@@ -17,7 +17,6 @@ export function ContextOptions({ onDone }) {
   const { orgId, switchOrg, switchToIndividual,user,context } = useSession();
 
     const {data,error,loading} = useAsync(() => getOrganizations(), [orgId]);
-    console.log(data,"data");
   const contextSwitch = (membership)=>{
     try {
       if(membership)

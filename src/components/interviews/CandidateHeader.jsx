@@ -154,7 +154,6 @@ export function CandidateHeader({
     : user?.email || interview?.candidateEmail;
 
   const interviewStatus = interview?.status?.toUpperCase();
-console.log(interviewStatus,"interviewStatusss");
   const canStartInterview =
     !isOrganization &&
     interviewStatus === "PENDING" &&

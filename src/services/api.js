@@ -106,7 +106,6 @@ export async function apiRequest(
     !_retry &&
     type !== "public"
   ) {
-    console.log("reach")
     const latestSession = JSON.parse(
       localStorage.getItem(KEY) || "null"
     );

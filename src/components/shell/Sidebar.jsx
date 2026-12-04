@@ -36,7 +36,6 @@ export function Sidebar({ onNavigate }) {
   const { pathname } = useLocation();
   const { user, org, context, can,role } = useSession();
   const sections = NAVIGATION[context];
-  console.log(sections);
   const isActive = (item) => (item.match ? item.match(pathname) : pathname.startsWith(item.to));
 
   return (
@@ -47,7 +46,6 @@ export function Sidebar({ onNavigate }) {
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-5 scrollbar-thin">
         {sections?.map((sec) => {
           const items = sec.items.filter((i) => i?.roles ? can(i?.roles) : i);
-           console.log(items,"items");
           if (!items.length) return null;
 
           return (

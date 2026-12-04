@@ -9,7 +9,6 @@ import { cn } from "@/lib/utils";
 
 
 export function ResumeDocument({ resume, className }) {
-  console.log(resume,"reaqib")
   if (!resume?.fileUrl) {
     return (
       <div className={cn("p-6 text-center text-slate-500", className)}>
@@ -73,9 +72,6 @@ export const downloadResume = async (resume) => {
 };
 
 export function ResumeModal({ open, onOpenChange, resume, candidate }) {
- console.log("Resume URL:", resume?.fileUrl);
-console.log("Resume object:", resume);
-console.log("Candidate:", candidate);
 
 
  const skills = (() => {

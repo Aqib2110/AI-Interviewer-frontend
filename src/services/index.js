@@ -3,5 +3,5 @@ export { authService } from "./auth";
 export { interviewsService } from "./interviews";
 export { candidatesService } from "./candidates";
 export { dashboardService } from "./dashboard";
-export { workspacesService, membersService, invitationsService } from "./organization";
+export { membersService, invitationsService } from "./organization";
 export { resumesService, notificationsService, searchService } from "./misc";

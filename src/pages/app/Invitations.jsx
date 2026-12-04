@@ -85,7 +85,6 @@ const invitationList = useMemo(() => {
   return [];
 }, [invitations, data]);
 
-console.log(invitationList,"invitationList");
  const patch = (updatedInvitation) => {
   setInvitations((current) => {
     const list = Array.isArray(current)
@@ -476,7 +475,6 @@ export function InvitationAcceptPage() {
         response?.data?.membership ??
         response?.membership;
 
-        console.log(membership,"membership");
 
       if (membership) {
         switchOrg(membership);

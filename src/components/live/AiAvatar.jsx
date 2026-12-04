@@ -75,12 +75,6 @@ export function AiAvatar({ speaking = false, level, size = 220, className, testI
 
 
 export function Avatar({ stream }) {
-  console.log("[Avatar] Stream:", stream);
-  console.log("[Avatar] Active:", stream?.active);
-  console.log(
-    "[Avatar] Audio tracks:",
-    stream?.getAudioTracks()
-  );
 
   return (
     <div

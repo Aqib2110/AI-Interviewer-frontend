@@ -1,12 +1,6 @@
-import { workspaces, members, invitations, organizations } from "@/data";
-import { respond, reject, uid } from "./client";
-import { apiRequest, authenticatedRequest, tenantRequest } from "./api";
+import { authenticatedRequest, tenantRequest } from "./api";
 
-const hydrate = (ws) => ({
-  ...ws,
-  organization: organizations.find((o) => o.id === ws.orgId) || null,
-  members: ws.memberIds.map((id) => members.find((m) => m.id === id)).filter(Boolean),
-});
+
 
 
 export const getOrganizations = ()=>{
@@ -16,7 +10,6 @@ return tenantRequest("/api/v1/user/organizations",{
 }
 
 export const switchContext = (tenantId)=>{
-  console.log(tenantId,"tenantIds");
   if(!tenantId)
   {
     return authenticatedRequest("/api/v1/user/context/switch",{
@@ -28,18 +21,6 @@ return authenticatedRequest("/api/v1/user/context/switch",{
   body:JSON.stringify({tenantId})
 });
 }
-
-export const workspacesService = {
-  list({ orgIds = [] } = {}) {
-    return respond(workspaces.filter((w) => w.type === "personal" || orgIds.includes(w.orgId)).map(hydrate));
-  },
-  create({ name, description, type, orgId }) {
-    if (!name?.trim()) return reject("Workspace name is required.");
-    const ws = { id: uid("ws"), type, orgId: type === "organization" ? orgId : undefined, name, description, memberIds: ["mem_hannah"], interviewCount: 0, createdAt: new Date().toISOString() };
-    workspaces.push(ws);
-    return respond(hydrate(ws), { latency: 700, mutation: true });
-  },
-};
 
 export const membersService = {
   list() {
@@ -99,10 +80,5 @@ export const invitationsService = {
       method:"POST",
       body:JSON.stringify({invitationId:id})
     })
-  },
-  revoke(id) {
-    const inv = invitations.find((i) => i.id === id);
-    inv.status = "revoked";
-    return respond(inv, { latency: 500, mutation: true });
-  },
+  }
 };
