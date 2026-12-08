@@ -12,13 +12,10 @@ export default function PublicLayout() {
             aria-label="Go to homepage"
             className="shrink-0"
           >
-            <Logo />
+            <Logo className="h-8 w-auto" />
           </Link>
 
           <div className="flex items-center gap-3">
-            {/* <span className="hidden text-sm text-slate-500 sm:inline">
-              Shared Interview Report
-            </span> */}
 
             <Button asChild variant="outline" size="sm">
               <Link to="/login">Log in</Link>

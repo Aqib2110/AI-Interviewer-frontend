@@ -10,7 +10,7 @@ export const LogoMark = ({ className }) => (
 
 export const Logo = ({ dark = false, className }) => (
   <span className={cn("inline-flex items-center gap-2", className)}>
-     <img className="h-8 w-auto object-contain sm:h-10" src="./intervia.png" alt="intervia" />
+     <img className="h-8 w-auto object-contain sm:h-10" src="/intervia.png" alt="Intervia Logo" />
     <span className={cn("font-display text-[19px] font-semibold tracking-tight", dark ? "text-white" : "text-slate-950")}>intervia</span>
   </span>
 );
