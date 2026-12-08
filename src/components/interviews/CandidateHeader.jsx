@@ -235,7 +235,7 @@ export function CandidateHeader({
                 <StatusBadge status={interviewStatus} />
               </div>
 
-              {isOrganization && (
+              { !publicView && isOrganization && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <span className="text-sm font-medium text-slate-600">
                   Created by:
