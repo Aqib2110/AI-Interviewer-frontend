@@ -21,9 +21,6 @@ import { cn } from "@/lib/utils";
 
 const MODEL = process.env.REACT_APP_GEMINI_LIVE_MODEL;
 
-// Phrases the AI uses when it closes the interview on its own.
-// Matches the CLOSING block in the backend instruction: it says the interview
-// is complete, that the team will review it, and wishes the candidate well.
 const AI_CLOSING_PATTERN =
   /(interview is (now )?(complete|over|finished)|team will review|wish you (all the best|well|the best|luck)|thank you for (your time|joining|participating|attending)|(that|this) (concludes|wraps up)|concludes (our|the) interview|end of (our|the) interview)/i;
 async function putWithRetry(url, blob, attempts = 4) {
@@ -613,8 +610,6 @@ export function InterviewRoom({
     return () => window.clearInterval(timer);
   }, [stage]);
 
-  // Wrap-up timer: startedAtRef is based on the server-sent elapsedSeconds,
-  // so when 30 seconds are left, tell Gemini to wrap up the interview.
   useEffect(() => {
     if (stage !== "live") return;
 
@@ -633,7 +628,7 @@ export function InterviewRoom({
 
       const elapsedNow = (Date.now() - startedAtRef.current) / 1000;
 
-      if (limit - elapsedNow > 30) return;
+      if (limit - elapsedNow > 20) return;
 
       wrapUpSentRef.current = true;
 
@@ -644,7 +639,7 @@ export function InterviewRoom({
               role: "user",
               parts: [
                 {
-                  text: "Only 30 seconds are left. Please wrap up the interview now.",
+                  text: "Only 20 seconds are left. Please wrap up the interview now.",
                 },
               ],
             },
