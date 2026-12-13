@@ -1,4 +1,3 @@
-
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -42,6 +41,18 @@ import { useAsync } from "@/hooks/useAsync";
 import { formatDate } from "@/lib/format";
 import { useSession } from "@/context/SessionContext";
 
+// Report.content comes from the API as a JSON string, so it must be parsed
+// before overallScore, recommendation, summary and skills can be read.
+function parseReportContent(report) {
+  if (!report?.content) return null;
+  if (typeof report.content === "object") return report.content;
+  try {
+    return JSON.parse(report.content);
+  } catch {
+    return null;
+  }
+}
+
 export default function CandidateProfilePage() {
   const { id } = useParams();
   const { can, role } = useSession();
@@ -58,7 +69,10 @@ export default function CandidateProfilePage() {
   const [resumeOpen, setResumeOpen] = useState(false);
 
   const profile = useMemo(() => {
-    const interview = data?.candidate;
+    // API may return `candidate` as an array or a single object
+    const interview = Array.isArray(data?.candidate)
+      ? data.candidate[0]
+      : data?.candidate;
 
     if (!interview) {
       return null;
@@ -69,8 +83,8 @@ export default function CandidateProfilePage() {
     if (!candidate) {
       return null;
     }
-
     const report = interview.Report ?? null;
+    const parsedReport = parseReportContent(report);
 
     const interviewHistory = [interview];
 
@@ -94,7 +108,7 @@ export default function CandidateProfilePage() {
         durationMin: iv.durationMinutes ?? null,
         status: iv.status,
         slug: iv.slug,
-        overallScore: iv.Report?.score ?? iv.score ?? null,
+        overallScore: parsedReport?.overallScore ?? iv.score ?? null,
       })),
 
       resume: candidate.resume ?? null,
@@ -102,18 +116,21 @@ export default function CandidateProfilePage() {
       latestReport: report
         ? {
             interviewId: interview.id,
-            role: interview.role ?? report.role ?? "Interview",
-            score: report.score ?? interview.score ?? 0,
-            recommendation: report.recommendation ?? "PENDING",
-            summary: report.summary ?? "",
-            skills: Array.isArray(report.skills)
-              ? report.skills
+            role: interview.role ?? "Interview",
+            score: parsedReport?.overallScore ?? interview.score ?? 0,
+            recommendation: parsedReport?.recommendation ?? "PENDING",
+            summary: parsedReport?.summary ?? "",
+            skills: Array.isArray(parsedReport?.skills)
+              ? parsedReport.skills.map((s) => ({
+                  ...s,
+                  name: s.name ?? s.skill,
+                }))
               : [],
           }
         : null,
     };
   }, [data]);
-
+ console.log("prfoiel",profile)
   return (
     <>
       <Link
@@ -262,14 +279,14 @@ export default function CandidateProfilePage() {
                     title={`Latest evaluation · ${r.role}`}
                     actions={
                       <Link
-                        to={`/app/interviews/${data?.candidate?.slug}`}
+                        to={`/app/interviews/${interviews[0]?.slug}`}
                         className="text-xs font-medium text-blue-600 hover:underline"
                       >
                         Open report
                       </Link>
                     }
                   >
-                    <Summary text={data?.candidate?.slug} />
+                    <Summary text={profile?.latestReport?.summary} />
 
                     {r.skills.length > 0 && (
                       <div className="mt-6 grid gap-x-8 gap-y-4 md:grid-cols-2">

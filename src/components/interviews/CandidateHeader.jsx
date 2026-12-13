@@ -139,15 +139,13 @@ export function CandidateHeader({
     }
   };
 
-
-
-  const candidateName = isOrganization
+  const candidateName = publicView ? interview?.interviewcandidate?.name ||  interview?.user?.name : isOrganization
     ? interview?.interviewcandidate?.name ||
       user?.name ||
       "Candidate"
     : user?.name || "My Interview";
 
-  const candidateEmail = isOrganization
+  const candidateEmail = publicView ? interview?.interviewcandidate?.email ||  interview?.user?.email : isOrganization
     ? interview?.interviewcandidate?.email ||
       user?.email ||
       interview?.candidateEmail
