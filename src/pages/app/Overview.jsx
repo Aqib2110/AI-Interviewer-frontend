@@ -53,7 +53,7 @@ const pendInterviews = data?.interviews?.filter(
       {data && data?.stats?.total > 0 && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-5">
-            <StatCard index={0} label="Total interviews" value={data?.stats?.total} hint="+4 vs last week" icon={MessagesSquare} testId="stat-total-interviews" />
+            <StatCard index={0} label="Total interviews" value={data?.stats?.total} hint="Interviews created" icon={MessagesSquare} testId="stat-total-interviews" />
 
             <StatCard index={1} label="Completed" value={complInterviews} hint="Reports generated" icon={CheckCircle2} testId="stat-completed" />
             <StatCard index={2} label="Pending" value={pendInterviews} hint="Invited or in progress" icon={Hourglass} testId="stat-pending" />
@@ -94,17 +94,14 @@ function IndividualOverview() {
 
   const totalInterviews = data?.stats?.total ?? 0;
 
-  const compInterviews = interviews.filter(
-    (int) => int.status === "COMPLETED"
-  ).length;
 
 
-  
+   const complInterviews = interviews?.filter(int=>(int.status == "COMPELETED")).length;
+const pendInterviews = interviews?.filter(
+  int => int.status === "IN_PROGRESS" || int.status === "PENDING"
+).length ?? 0;
 
-  const pendInterviews = interviews.filter(
-    (int) =>
-      int.status === "PENDING" || int.status === "IN_PROGRESS"
-  ).length;
+
 
   const recentInterviews = [...interviews]
     .sort(
@@ -154,7 +151,7 @@ function IndividualOverview() {
             <StatCard
               index={1}
               label="Completed"
-              value={compInterviews}
+              value={complInterviews}
               icon={CheckCircle2}
               testId="stat-completed"
             />
