@@ -37,8 +37,8 @@ export const notificationsService = {
     })
    
   },
-  markAllRead(notificationIds) {
-    return tenantRequest("/api/v1/user/notification",{
+  markAllRead(context,notificationIds) {
+    return tenantRequest(`/api/v1/${context == "individual" ? "user" : "organization"}/notification`,{
       method:"POST",
       body:JSON.stringify({notificationIds})
     })

@@ -63,7 +63,7 @@ export function NotificationsMenu() {
       (notification) => notification.id
     );
 
-    await notificationsService.markAllRead(notificationIds);
+    await notificationsService.markAllRead(context,notificationIds);
     await reload();
   };
 
