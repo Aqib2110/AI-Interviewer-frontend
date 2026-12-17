@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate,Navigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -45,11 +45,15 @@ function ForgotDialog({ open, onOpenChange }) {
 
 export default function LoginPage() {
   const navigate = useNavigate();
-  const { signIn } = useSession();
+  const { signIn,isAuthenticated } = useSession();
   const [form, setForm] = useState({ email: "hannah.reyes@northwindlabs.io", password: "demo-password", remember: true });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [forgot, setForgot] = useState(false);
+
+if (isAuthenticated) {
+  return <Navigate to="/app" replace />;
+}
 
   const submit = async (e) => {
     e.preventDefault();

@@ -1039,10 +1039,10 @@ export default function NewInterviewPage() {
         title="New interview"
         description="Define the role, interview style and evaluation criteria. The AI interviewer structures every question around them."
       />
-
+{/* xl:grid-cols-[1fr_380px] */}
       <form
         onSubmit={submit}
-        className="grid gap-6 xl:grid-cols-[1fr_380px]"
+        className="grid gap-6 "
         noValidate
         data-testid="new-interview-form"
       >

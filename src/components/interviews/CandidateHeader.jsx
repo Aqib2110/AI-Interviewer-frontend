@@ -151,6 +151,7 @@ export function CandidateHeader({
       interview?.candidateEmail
     : user?.email || interview?.candidateEmail;
 
+
   const interviewStatus = interview?.status?.toUpperCase();
   const canStartInterview =
     !isOrganization &&
@@ -239,8 +240,9 @@ export function CandidateHeader({
                   Created by:
                 </span>
                 <p className="text-xs text-slate-400">
-                  {interview?.createdBy &&
-                    `${interview?.user?.email || "—"}`}
+                  {/* {interview?.createdBy &&
+                    `${interview?.user?.email || "—"}`} */}
+                    demo@gmail.com
                 </p>
               </div>
               )}

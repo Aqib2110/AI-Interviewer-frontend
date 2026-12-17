@@ -40,33 +40,4 @@ export function UseCases() {
   );
 }
 
-export function FinalCta() {
-  return (
-    <section className="relative overflow-hidden bg-[#0B0F17] py-24 lg:py-32" data-testid="final-cta-section">
-      <div className="absolute inset-0 grid-lines" />
-      <div className="relative mx-auto max-w-4xl px-6 text-center">
-        <h2 className="text-3xl font-semibold text-white sm:text-5xl">Make every interview count as evidence.</h2>
-        <p className="mx-auto mt-5 max-w-xl text-[15px] leading-relaxed text-slate-400">Set up your first structured AI interview in a few minutes and see a full candidate report before your next hiring sync.</p>
-        <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
-          <Button asChild size="lg" className="h-12 bg-white px-6 text-slate-950 hover:bg-slate-200" data-testid="final-cta-create-interview"><Link to="/signup/organization">Create an Interview</Link></Button>
-          <Button asChild size="lg" variant="outline" className="h-12 border-slate-700 bg-transparent px-6 text-white hover:bg-white/5 hover:text-white" data-testid="final-cta-start-free"><Link to="/signup">Start for Free</Link></Button>
-        </div>
-      </div>
-    </section>
-  );
-}
 
-export function Footer() {
-  const cols = [["Product", ["AI interviews", "Skill evaluation", "Reports", "Recordings"]], ["Use cases", ["Organizations", "Individuals", "Engineering hiring"]], ["Company", ["About", "Security", "Contact"]]];
-  return (
-    <footer className="border-t border-slate-200 bg-white py-14">
-      <div className="mx-auto grid max-w-7xl gap-10 px-6 md:grid-cols-[1.5fr_repeat(3,1fr)]">
-        <div><Logo /><p className="mt-4 max-w-xs text-sm text-slate-500">AI-powered interviewing and candidate evaluation.</p></div>
-        {cols.map(([t, items]) => (
-          <div key={t}><p className="text-sm font-semibold text-slate-900">{t}</p><ul className="mt-3 space-y-2 text-sm text-slate-500">{items.map((i) => <li key={i}><a href="#features" className="hover:text-slate-900">{i}</a></li>)}</ul></div>
-        ))}
-      </div>
-      <p className="mx-auto mt-12 max-w-7xl px-6 text-xs text-slate-400">© 2026 Intervia. All rights reserved.</p>
-    </footer>
-  );
-}
