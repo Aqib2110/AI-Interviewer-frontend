@@ -39,9 +39,10 @@ export const RECOMMENDATION = {
 
 export const DIMENSIONS = [
   { key: "technical", label: "Technical Skills" },
+  { key: "relevantProject", label: "Relevant Projects" },
   { key: "communication", label: "Communication" },
   { key: "problemSolving", label: "Problem Solving" },
-  { key: "systemDesign", label: "System Design" },
+  { key: "motivation", label: "Motivation & Role Fit" },
 ];
 
 export const slug = (s = "") => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");

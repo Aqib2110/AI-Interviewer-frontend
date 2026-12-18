@@ -43,23 +43,7 @@ function contourPath(level, step = 12) {
   return d;
 }
 
-const CONTOURS = Array.from({ length: 17 }, (_, i) => contourPath(-0.5 + i * 0.1));
 
-function Contours() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 1440 900"
-      preserveAspectRatio="xMidYMid slice"
-      fill="none"
-      className="pointer-events-none absolute inset-0 h-full w-full [mask-image:linear-gradient(to_bottom,black_55%,transparent)]"
-    >
-      {CONTOURS.map((d, i) => (
-        <path key={i} d={d} className={i % 5 === 3 ? "stroke-orange-400/20" : "stroke-white/[0.08]"} strokeWidth="1.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-      ))}
-    </svg>
-  );
-}
 
 function Nav() {
   const { isAuthenticated } = useSession();
@@ -67,7 +51,7 @@ function Nav() {
   return (
     <header className="absolute inset-x-0 top-0 z-30 border-b border-white/5">
       <div className="mx-auto flex h-[72px] max-w-7xl items-center px-6">
-        <Link to="/" data-testid="landing-logo"><Logo dark /></Link>
+        <Link to="/" data-testid="landing-logo"><Logo dark={true} /></Link>
         <nav className="absolute left-1/2 hidden -translate-x-1/2 gap-8 lg:flex">
           {LINKS.map(([l, h]) => (
             <a key={h} href={h} className="text-sm text-zinc-400 transition-colors hover:text-white" data-testid={`landing-nav-${h.slice(1)}`}>{l}</a>
@@ -110,7 +94,6 @@ function Hero() {
   const { isAuthenticated } = useSession();
   return (
     <section className="relative overflow-hidden pt-32 lg:pt-40" data-testid="landing-hero">
-      <Contours />
       <div className="relative mx-auto max-w-4xl px-6 text-center">
         <motion.p {...fade(0)} className="font-mono text-xs uppercase tracking-[0.2em] text-orange-400">
           ◇ AI interviewing & candidate evaluation
@@ -169,7 +152,6 @@ function Product() {
 function FinalCta() {
   return (
     <section className="relative overflow-hidden bg-[#09090B] py-24 lg:py-32" data-testid="final-cta-section">
-      <Contours />
       <div className="relative mx-auto max-w-4xl px-6 text-center">
         <p className="font-mono text-xs uppercase tracking-[0.2em] text-orange-400">◇ Get started</p>
         <h2 className="mt-5 text-3xl font-bold tracking-tight text-white sm:text-5xl">

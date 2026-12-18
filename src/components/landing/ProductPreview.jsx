@@ -1,14 +1,25 @@
 import { useState } from "react";
-import { Search, LayoutGrid, MessagesSquare, Users, Settings } from "lucide-react";
+import { Search, LayoutGrid, MessagesSquare, Users, Plus } from "lucide-react";
 import { interviews, candidates, reports } from "@/data";
 import { Avatar } from "@/components/common/Avatar";
 import { StatusBadge, RecommendationBadge } from "@/components/common/Badges";
 import { ScoreRing, ScorePill } from "@/components/common/ScoreRing";
-import { SkillBar } from "@/components/common/SkillBar";
 import { DIMENSIONS, formatShortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const ROWS = interviews.filter((i) => i.context === "organization").slice(0, 8).map((i) => ({ ...i, candidate: candidates.find((c) => c.id === i.candidateId) }));
+
+function SkillRow({ name, score }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,110px)_1fr_28px] items-center gap-3 sm:grid-cols-[minmax(0,130px)_1fr_28px]">
+      <span className="truncate text-[12px] font-medium text-slate-700">{name}</span>
+      <span className="h-1.5 overflow-hidden rounded-full bg-slate-100">
+        <span className={cn("block h-full rounded-full", score >= 85 ? "bg-emerald-500" : "bg-blue-500")} style={{ width: `${score}%` }} />
+      </span>
+      <span className="text-right font-mono text-[11px] tabular text-slate-500">{score}</span>
+    </div>
+  );
+}
 
 export function ProductPreview() {
   const [sel, setSel] = useState("iv_1042");
@@ -22,7 +33,7 @@ export function ProductPreview() {
       </div>
       <div className="grid min-h-[560px] grid-cols-[52px_1fr] md:grid-cols-[52px_250px_1fr]">
         <div className="flex flex-col items-center gap-2 border-r border-slate-200 py-4">
-          {[LayoutGrid, MessagesSquare, Users, Settings].map((I, i) => <span key={i} className={cn("flex h-8 w-8 items-center justify-center rounded-md", i === 1 ? "bg-slate-900 text-white" : "text-slate-400")}><I className="h-4 w-4" /></span>)}
+          {[LayoutGrid, MessagesSquare, Users, Plus].map((I, i) => <span key={i} className={cn("flex h-8 w-8 items-center justify-center rounded-md", i === 1 ? "bg-slate-900 text-white" : "text-slate-400")}><I className="h-4 w-4" /></span>)}
         </div>
         <div className="hidden border-r border-slate-200 md:block">
           <p className="px-4 pb-2 pt-4 text-sm font-semibold text-slate-900">Interviews</p>
@@ -47,7 +58,7 @@ export function ProductPreview() {
           <div className="mt-3 grid gap-3 lg:grid-cols-2">
             <div className="rounded-xl border border-slate-200 bg-white p-5">
               <p className="mb-3 text-[13px] font-semibold text-slate-900">Skill evaluation</p>
-              <div className="space-y-3">{rep.skills.slice(0, 5).map((s) => <SkillBar key={sel + s.name} name={s.name} score={s.score} compact />)}</div>
+              <div className="space-y-3.5">{rep.skills.slice(0, 5).map((s) => <SkillRow key={sel + s.name} name={s.name} score={s.score} />)}</div>
             </div>
             <div className="space-y-3">
               <div className="rounded-xl border border-slate-200 bg-white p-5">

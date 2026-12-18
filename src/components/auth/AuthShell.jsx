@@ -16,43 +16,8 @@ const heightAt = (x, y) =>
   PEAKS.reduce((sum, [px, py, r, h]) => sum + h * Math.exp(-((x - px) ** 2 + (y - py) ** 2) / (r * r)), 0) +
   0.07 * Math.sin(x / 95 + y / 140) + 0.05 * Math.cos(y / 70 - x / 180);
 
-function contourPath(level, step = 12) {
-  let d = "";
-  for (let x = 0; x < 1440; x += step) {
-    for (let y = 0; y < 900; y += step) {
-      const c = [[x, y], [x + step, y], [x + step, y + step], [x, y + step]];
-      const v = c.map(([cx, cy]) => heightAt(cx, cy) - level);
-      const hits = [];
-      for (let i = 0; i < 4; i++) {
-        const j = (i + 1) % 4;
-        if (v[i] > 0 !== v[j] > 0) {
-          const t = v[i] / (v[i] - v[j]);
-          hits.push(`${(c[i][0] + t * (c[j][0] - c[i][0])).toFixed(1)} ${(c[i][1] + t * (c[j][1] - c[i][1])).toFixed(1)}`);
-        }
-      }
-      for (let i = 0; i + 1 < hits.length; i += 2) d += `M${hits[i]}L${hits[i + 1]}`;
-    }
-  }
-  return d;
-}
 
-const CONTOURS = Array.from({ length: 17 }, (_, i) => contourPath(-0.5 + i * 0.1));
 
-function Contours() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 1440 900"
-      preserveAspectRatio="xMidYMid slice"
-      fill="none"
-      className="pointer-events-none absolute inset-0 h-full w-full"
-    >
-      {CONTOURS.map((d, i) => (
-        <path key={i} d={d} className={i % 5 === 3 ? "stroke-orange-400/20" : "stroke-white/[0.08]"} strokeWidth="1.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-      ))}
-    </svg>
-  );
-}
 
 export function AuthShell({ children }) {
   return (
@@ -66,7 +31,6 @@ export function AuthShell({ children }) {
       </div>
 
       <aside className="relative hidden overflow-hidden bg-[#09090B] lg:flex lg:flex-col lg:justify-between lg:gap-10 lg:p-12">
-        <Contours />
         <p className="relative font-mono text-[11px] uppercase tracking-[0.18em] text-orange-400">◇ {STEPS.join(" → ")}</p>
 
         <div className="relative mx-auto w-full max-w-sm">

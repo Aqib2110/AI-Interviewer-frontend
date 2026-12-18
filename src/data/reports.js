@@ -5,7 +5,7 @@ const q = (id, at, skill, question, answer, evaluation, rating) => ({ id, at, sk
 
 export const reports = {
   iv_1042: {
-    dimensions: { technical: 90, communication: 84, problemSolving: 88, systemDesign: 84 },
+    dimensions: { technical: 90, communication: 84, problemSolving: 88, relevantProject: 85, motivation: 92 },
     skills: [
       s("Node.js", 92, "Demonstrated strong understanding of asynchronous processing, event-loop behaviour under load and backend scalability patterns."),
       s("PostgreSQL", 88, "Explained partitioning, composite indexes and query planning clearly; used EXPLAIN ANALYZE output to justify decisions."),
