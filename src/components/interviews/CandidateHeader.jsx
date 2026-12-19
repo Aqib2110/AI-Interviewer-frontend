@@ -240,9 +240,8 @@ export function CandidateHeader({
                   Created by:
                 </span>
                 <p className="text-xs text-slate-400">
-                  {/* {interview?.createdBy &&
-                    `${interview?.user?.email || "—"}`} */}
-                    demo@gmail.com
+                  {interview?.createdBy &&
+                    `${interview?.user?.email || "—"}`}
                 </p>
               </div>
               )}
