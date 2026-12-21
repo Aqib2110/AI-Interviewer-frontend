@@ -1,70 +1,159 @@
-# Getting Started with Create React App
+<div align="center">
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+# 🎙️ Intervia Frontend
 
-## Available Scripts
+### The app behind AI-powered voice interviews
 
-In the project directory, you can run:
+Practice interviews on your own, or let hiring teams run AI-assisted candidate assessments.
 
-### `npm start`
+**[🚀 Live Demo](https://ai-intervia.vercel.app)** &nbsp;•&nbsp;
+**[📊 Sample Report](https://ai-intervia.vercel.app/public/report/3ef327ec7bc47f14517078e0aa6bf602)** &nbsp;•&nbsp;
+**[⚙️ Backend Repo](https://github.com/Aqib2110/AI_Interviewer_backend)**
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+<br>
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-0F172A?style=for-the-badge&logo=tailwindcss&logoColor=38BDF8)
+![Gemini Live](https://img.shields.io/badge/Gemini_Live-1F2937?style=for-the-badge&logo=googlegemini&logoColor=8AB4F8)
+![Cloudflare R2](https://img.shields.io/badge/Cloudflare_R2-1F2937?style=for-the-badge&logo=cloudflare&logoColor=F38020)
+![Vercel](https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)
 
-### `npm test`
+<br>
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+![Intervia landing page](docs/landing.png)
 
-### `npm run build`
+</div>
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+---
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+## 📊 Sample Candidate Report
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+See what a hiring team gets after an interview:
 
-### `npm run eject`
+> ### 👉 [View a sample interview candidate report](https://ai-intervia.vercel.app/public/report/3ef327ec7bc47f14517078e0aa6bf602)
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+Every completed interview becomes a report with an overall score, per-skill results, the transcript and the video recording.
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+---
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+## 📸 A Look Inside
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+| | |
+|---|---|
+| ![Dashboard](docs/dashboard.png) | ![New interview](docs/new-interview.png) |
+| **Organization dashboard** | **Creating an interview** |
+| ![Interview room](docs/interview-room.png) | ![Report](docs/report.png) |
+| **Live interview room** | **Report with score and skills** |
 
-## Learn More
+---
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+## ✨ Features
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+| | Feature | Description |
+|---|---|---|
+| 🗣️ | **Live voice interview room** | Real-time conversation with an AI interviewer over Google Gemini Live |
+| 📝 | **Live transcription** | Both sides of the conversation are transcribed as the interview runs |
+| 🎥 | **Resilient recording** | Segment-based recording with the AI voice and microphone mixed into one track |
+| ☁️ | **Direct uploads** | Presigned multipart uploads straight to Cloudflare R2 |
+| 📄 | **Resume upload** | PDF and DOCX files up to 10 MB, used to set up an interview |
+| 🏢 | **Multi-tenant workspaces** | Personal and organization accounts with Admin, HR and Viewer roles |
+| ✉️ | **Invitations** | Invite team members, and candidates by email |
+| 📈 | **Report viewer** | Overview, skills, interview, report and recording tabs |
+| 🔗 | **Public reports** | Share a report by link, with no account needed |
+| ⏱️ | **Server-synced timer** | The interview clock follows the server, with a wrap-up cue 30 seconds before the end |
 
-### Code Splitting
+---
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+## 🔄 How It Works
 
-### Analyzing the Bundle Size
+```mermaid
+flowchart LR
+    A[📝 Create interview] --> B[👤 Candidate joins<br/>in browser]
+    B --> C[🎙️ Live AI interview<br/>Gemini Live]
+    C --> D[💾 Recording uploaded<br/>to Cloudflare R2]
+    D --> E[⚙️ Backend creates<br/>scores and report]
+    E --> F[✅ Team reviews<br/>results]
+```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+The browser asks the backend for a short-lived token and opens a Gemini Live session with it. The candidate's microphone audio goes to the interviewer, the interviewer's voice plays back, and both sides are transcribed live.
 
-### Making a Progressive Web App
+The interview is recorded in segments and each segment is uploaded in parts, so a dropped connection never loses the whole interview.
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+---
 
-### Advanced Configuration
+## 🛠️ Tech Stack
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
+| Layer | Technology |
+|---|---|
+| **UI** | React, Tailwind CSS |
+| **AI interviews** | Google Gemini Live API over WebSockets |
+| **Recording** | MediaRecorder API, Web Audio API |
+| **Uploads** | Presigned multipart uploads to Cloudflare R2 |
+| **Hosting** | Vercel |
 
-### Deployment
+The API, database, background jobs and AI evaluation live in the [backend repository](https://github.com/Aqib2110/AI_Interviewer_backend).
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
+---
 
-### `npm run build` fails to minify
+## 🚀 Getting Started
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+> [!NOTE]
+> This is the frontend. It needs the [backend](https://github.com/Aqib2110/AI_Interviewer_backend) running to work.
+
+### Prerequisites
+
+- Node.js
+- The Intervia backend running locally
+
+### 1. Clone and install
+
+```bash
+git clone https://github.com/Aqib2110/AI-Interviewer-frontend.git
+cd AI-Interviewer-frontend
+npm install
+```
+
+### 2. Configure environment variables
+
+Create a `.env` file in the project root:
+
+```env
+REACT_APP_API_URL=http://localhost:3001
+```
+
+> [!WARNING]
+> Use the variable name your project expects, and never commit your `.env` file.
+
+### 3. Start the app
+
+```bash
+npm start
+```
+
+The app runs at `http://localhost:3000`.
+
+---
+
+## 📜 Scripts
+
+| Command | What it does |
+|---|---|
+| `npm start` | Starts the development server |
+| `npm run build` | Creates a production build |
+
+---
+
+## 🔗 Links
+
+| Resource | URL |
+|---|---|
+| Live application | https://ai-intervia.vercel.app |
+| Sample report | [View report](https://ai-intervia.vercel.app/public/report/3ef327ec7bc47f14517078e0aa6bf602) |
+| Frontend repository | https://github.com/Aqib2110/AI-Interviewer-frontend |
+| Backend repository | https://github.com/Aqib2110/AI_Interviewer_backend |
+
+---
+
+## 📜 License
+
+This project is available for viewing as part of my development portfolio.
