@@ -171,14 +171,15 @@ export function CandidateHeader({
     >
       <div className="p-5 sm:p-7">
         {onBack && (
-          <button
+         publicView ? null : 
+          (<button
             onClick={onBack}
             className="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition hover:text-slate-900 lg:hidden"
             data-testid="detail-back-button"
           >
             <ArrowLeft className="h-4 w-4" />
             All interviews
-          </button>
+          </button>)
         )}
 
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
