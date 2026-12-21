@@ -77,7 +77,7 @@ flowchart LR
 
 The browser asks the backend for a short-lived token and opens a Gemini Live session with it. The candidate's microphone audio goes to the interviewer, the interviewer's voice plays back, and both sides are transcribed live.
 
-The interview is recorded in segments and each segment is uploaded in parts, so a dropped connection never loses the whole interview.
+The interview is recorded in segments and each segment is uploaded in parts, which reduces the risk of losing a recording if the connection drops.
 
 ---
 
@@ -119,10 +119,14 @@ Create a `.env` file in the project root:
 
 ```env
 REACT_APP_API_URL=http://localhost:3001
+REACT_APP_GEMINI_LIVE_MODEL=""
 ```
 
+> [!IMPORTANT]
+> `REACT_APP_GEMINI_LIVE_MODEL` must match the Gemini Live model used by the backend.
+
 > [!WARNING]
-> Use the variable name your project expects, and never commit your `.env` file.
+> Never commit your `.env` file.
 
 ### 3. Start the app
 
